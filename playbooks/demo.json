@@ -1,0 +1,33 @@
+{
+  "name": "demo-formulir",
+  "version": 1,
+  "description": "Alur simulasi generik (bukan game/akun nyata): buka formulir, tunggu loading, isi dan kirim, tunggu proses, selesai. Popup notifikasi bisa muncul kapan saja.",
+  "goal": ["done"],
+  "allowed_actions": ["open_job", "fill_form", "submit", "dismiss_popup"],
+  "sensitive_states": ["session_expired"],
+  "interrupts": ["popup_notice"],
+  "initial": ["home"],
+  "goal_min_confidence": 0.9,
+  "limits": {
+    "deadline_s": 20,
+    "stale_after_s": 1.0,
+    "poll_s": 0.02,
+    "max_steps": 20,
+    "max_visits": 3,
+    "observe_timeout_s": 1.0,
+    "act_timeout_s": 1.0,
+    "unknown_grace_s": 0
+  },
+  "rules": [
+    {"state": "home", "do": ["open_job"], "expect": ["loading"],
+     "timeout_s": 1.0, "retry": 1, "retry_safe": true,
+     "note": "membuka formulir aman diulang bila tidak terjadi apa-apa"},
+    {"state": "loading", "expect": ["job_form"], "max_wait_s": 3.0},
+    {"state": "job_form", "do": ["fill_form", "submit"], "expect": ["submitting"],
+     "timeout_s": 1.0,
+     "note": "submit TIDAK retry_safe: bisa terkirim dua kali"},
+    {"state": "submitting", "expect": ["done"], "max_wait_s": 3.0},
+    {"state": "popup_notice", "do": ["dismiss_popup"], "timeout_s": 0.5,
+     "retry": 1, "retry_safe": true}
+  ]
+}

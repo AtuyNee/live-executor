@@ -1,0 +1,45 @@
+{
+  "allowed_actions": [
+    "open_settings"
+  ],
+  "description": "Contoh playbook tes terawasi adapter Android (hanya testing, layar utama, bukan daily), fase 1: dari home screen buka Settings dan verifikasi state berubah. Fase 2 (Back ke home) adalah playbook terpisah android-test-back.json karena layar home hasil Back identik visual dengan home awal sehingga tidak bisa jadi state goal yang berbeda dalam satu run. Template ROI dan koordinat tap wajib dikalibrasi sendiri untuk perangkatmu; contoh ini belum pernah dijalankan apa adanya ke perangkat nyata.",
+  "goal": [
+    "settings_open"
+  ],
+  "goal_min_confidence": 0.85,
+  "initial": [
+    "android_home"
+  ],
+  "interrupts": [],
+  "limits": {
+    "act_timeout_s": 5.0,
+    "deadline_s": 60,
+    "max_steps": 10,
+    "max_visits": 2,
+    "observe_timeout_s": 2.0,
+    "poll_s": 0.03,
+    "stale_after_s": 1.0,
+    "unknown_grace_s": 1.5
+  },
+  "name": "android-test",
+  "notes": "Binding aksi (koordinat/keycode) ada di registry kode saat sesi terawasi, bukan dari klien. Tidak ada aksi game/akun: tanpa klaim, pull, beli, refill, upgrade, ubah factory, atau Protocol Space. State login/pembayaran/CAPTCHA selalu eskalasi. unknown_grace_s kecil karena transisi animasi Android melewati frame tak dikenal; state sensitif tidak terpengaruh grace.",
+  "rules": [
+    {
+      "do": [
+        "open_settings"
+      ],
+      "expect": [
+        "settings_open"
+      ],
+      "note": "tap ikon Settings hasil kalibrasi; TIDAK retry_safe agar tidak tap dua kali",
+      "state": "android_home",
+      "timeout_s": 5.0
+    }
+  ],
+  "sensitive_states": [
+    "login_required",
+    "payment_required",
+    "captcha_required"
+  ],
+  "version": 1
+}

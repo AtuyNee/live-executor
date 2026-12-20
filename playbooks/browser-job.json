@@ -1,0 +1,38 @@
+{
+  "name": "browser-job",
+  "version": 1,
+  "description": "Alur tugas web generik lewat BrowserAdapter (Chromium headless lokal) terhadap fixture_web.py (loopback, bukan situs/akun nyata): buka beranda, mulai tugas, isi nama tampilan non-sensitif, lanjut, tunggu loading, tinjau, konfirmasi, selesai. Popup DOM dan dialog JS bisa muncul; login/pembayaran/CAPTCHA selalu eskalasi.",
+  "notes": "Binding aksi dan state_rules ada di registry kode (fixture_web.FIXTURE_WEB_ACTIONS / FIXTURE_WEB_STATE_RULES), bukan dari klien. unknown_grace_s > 0 karena navigasi browser melewati keadaan transien (dokumen baru belum berisi elemen) yang dilaporkan unknown; state sensitif tidak terpengaruh grace. open_home dan type_name retry_safe: navigasi ke URL tetap dan mengetik teks yang sama idempoten, dan adapter menolak aksi bila state sudah bukan rule_state. confirm TIDAK retry_safe.",
+  "goal": ["done"],
+  "allowed_actions": ["open_home", "start_job", "type_name", "click_next", "confirm",
+                      "dismiss_popup", "dismiss_dialog"],
+  "sensitive_states": ["login_required", "payment_required", "captcha_required"],
+  "interrupts": ["popup_notice", "js_dialog"],
+  "initial": ["blank", "home"],
+  "goal_min_confidence": 0.9,
+  "limits": {
+    "deadline_s": 30,
+    "stale_after_s": 2.0,
+    "poll_s": 0.03,
+    "max_steps": 30,
+    "max_visits": 3,
+    "observe_timeout_s": 2.0,
+    "act_timeout_s": 2.0,
+    "unknown_grace_s": 1.5
+  },
+  "rules": [
+    {"state": "blank", "do": ["open_home"], "expect": ["home"],
+     "timeout_s": 3.0, "retry": 1, "retry_safe": true},
+    {"state": "home", "do": ["start_job"], "expect": ["form_empty"], "timeout_s": 3.0},
+    {"state": "form_empty", "do": ["type_name"], "expect": ["form_filled"],
+     "timeout_s": 2.0, "retry": 1, "retry_safe": true},
+    {"state": "form_filled", "do": ["click_next"], "expect": ["loading", "review"],
+     "timeout_s": 3.0},
+    {"state": "loading", "expect": ["review"], "max_wait_s": 4.0},
+    {"state": "review", "do": ["confirm"], "expect": ["done"], "timeout_s": 3.0,
+     "note": "confirm TIDAK retry_safe: bisa terkirim dua kali"},
+    {"state": "popup_notice", "do": ["dismiss_popup"], "timeout_s": 2.0,
+     "retry": 1, "retry_safe": true},
+    {"state": "js_dialog", "do": ["dismiss_dialog"], "timeout_s": 2.0}
+  ]
+}

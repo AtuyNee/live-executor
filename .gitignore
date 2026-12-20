@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+# state/log/socket daemon
+*.sock
+*.log
+events.jsonl
+state/
+# hasil sesi perangkat lokal (frame, atlas pribadi, snapshot)
+frames/
+*.png
+*.mp4
+atlas-*.json
+skeleton-*.json

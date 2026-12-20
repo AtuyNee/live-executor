@@ -1,0 +1,45 @@
+{
+  "allowed_actions": [
+    "press_back"
+  ],
+  "description": "Contoh playbook tes terawasi adapter Android, fase 2: dari Settings tekan Back sekali dan verifikasi kembali ke home screen. Hanya testing, layar utama, bukan daily; template wajib dikalibrasi sendiri, contoh ini belum pernah dijalankan apa adanya ke perangkat nyata.",
+  "goal": [
+    "android_home"
+  ],
+  "goal_min_confidence": 0.85,
+  "initial": [
+    "settings_open"
+  ],
+  "interrupts": [],
+  "limits": {
+    "act_timeout_s": 5.0,
+    "deadline_s": 60,
+    "max_steps": 10,
+    "max_visits": 2,
+    "observe_timeout_s": 2.0,
+    "poll_s": 0.03,
+    "stale_after_s": 1.0,
+    "unknown_grace_s": 1.5
+  },
+  "name": "android-test-back",
+  "notes": "Binding aksi (koordinat/keycode) ada di registry kode saat sesi terawasi, bukan dari klien. Tidak ada aksi game/akun: tanpa klaim, pull, beli, refill, upgrade, ubah factory, atau Protocol Space. State login/pembayaran/CAPTCHA selalu eskalasi. unknown_grace_s kecil karena transisi animasi Android melewati frame tak dikenal; state sensitif tidak terpengaruh grace.",
+  "rules": [
+    {
+      "state": "settings_open",
+      "do": [
+        "press_back"
+      ],
+      "expect": [
+        "android_home"
+      ],
+      "timeout_s": 5.0,
+      "note": "Back sekali; TIDAK retry_safe"
+    }
+  ],
+  "sensitive_states": [
+    "login_required",
+    "payment_required",
+    "captcha_required"
+  ],
+  "version": 1
+}

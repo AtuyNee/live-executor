@@ -1,0 +1,35 @@
+{
+  "name": "http-job",
+  "version": 1,
+  "description": "Alur job/wizard generik lewat HttpJsonAdapter terhadap fixture_server.py (bukan aplikasi/akun nyata): buka job, tunggu loading, isi detail, konfirmasi kirim, tunggu proses, selesai. Popup bisa muncul kapan saja; login_required selalu eskalasi.",
+  "notes": "loading bisa sangat singkat sehingga terlewat di antara dua polling; karena itu expect rule home berisi loading DAN wizard_details. Binding aksi -> HTTP ada di fixture_server.JOB_ACTIONS. open_job retry_safe karena adapter mengirim if_state=home: server menolak (409) bila state sudah bukan home.",
+  "goal": ["done"],
+  "allowed_actions": ["open_job", "fill_details", "submit", "dismiss_popup"],
+  "sensitive_states": ["login_required", "session_expired"],
+  "interrupts": ["popup_notice"],
+  "initial": ["home"],
+  "goal_min_confidence": 0.9,
+  "limits": {
+    "deadline_s": 20,
+    "stale_after_s": 1.0,
+    "poll_s": 0.02,
+    "max_steps": 20,
+    "max_visits": 3,
+    "observe_timeout_s": 1.0,
+    "act_timeout_s": 1.0,
+    "unknown_grace_s": 0
+  },
+  "rules": [
+    {"state": "home", "do": ["open_job"], "expect": ["loading", "wizard_details"],
+     "timeout_s": 1.0, "retry": 1, "retry_safe": true},
+    {"state": "loading", "expect": ["wizard_details"], "max_wait_s": 3.0},
+    {"state": "wizard_details", "do": ["fill_details"], "expect": ["wizard_confirm"],
+     "timeout_s": 1.0},
+    {"state": "wizard_confirm", "do": ["submit"], "expect": ["submitting", "done"],
+     "timeout_s": 1.0,
+     "note": "submit TIDAK retry_safe: bisa terkirim dua kali"},
+    {"state": "submitting", "expect": ["done"], "max_wait_s": 3.0},
+    {"state": "popup_notice", "do": ["dismiss_popup"], "timeout_s": 0.5,
+     "retry": 1, "retry_safe": true}
+  ]
+}
