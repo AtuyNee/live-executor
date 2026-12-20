@@ -160,6 +160,10 @@ class PipelineSyntheticTest(unittest.TestCase):
         if synth is None:
             self.skipTest("ffmpeg/ffprobe tidak tersedia")
         config, aus = synth
+        try:
+            LibAvH264Decoder().close()
+        except (OSError, ScrcpyProtocolError) as e:
+            self.skipTest(f"libavcodec 62 tidak tersedia: {e}")
         self.assertTrue(config)
         self.assertGreaterEqual(len(aus), 60)
         pipeline = ScrcpyLatestFramePipeline()
@@ -199,6 +203,10 @@ class PipelineSyntheticTest(unittest.TestCase):
         if synth is None:
             self.skipTest("ffmpeg/ffprobe tidak tersedia")
         config, aus = synth
+        try:
+            LibAvH264Decoder().close()
+        except (OSError, ScrcpyProtocolError) as e:
+            self.skipTest(f"libavcodec 62 tidak tersedia: {e}")
         now = [1000.0]
         pipeline = ScrcpyLatestFramePipeline(clock=lambda: now[0])
         try:
@@ -216,7 +224,10 @@ class PipelineSyntheticTest(unittest.TestCase):
             pipeline.close()
 
     def test_decoder_rejects_after_close(self):
-        decoder = LibAvH264Decoder()
+        try:
+            decoder = LibAvH264Decoder()
+        except (OSError, ScrcpyProtocolError) as e:
+            self.skipTest(f"libavcodec 62 tidak tersedia: {e}")
         decoder.close()
         with self.assertRaises(ScrcpyProtocolError):
             decoder.decode(b"\x00\x00\x00\x01\x67", pts_us=0,

@@ -17,5 +17,8 @@ jobs:
           python-version: "3.12"
       - name: Install optional Android perception deps
         run: python -m pip install numpy Pillow
-      - name: Run tests (browser tests skip without Chromium)
+      - name: Run tests (browser tests need a sandbox-capable Chromium; skipped on GH runners)
+        env:
+          BROWSER_TEST_CHROME: /nonexistent/chrome
+          LIVE_EXECUTOR_CHROME: /nonexistent/chrome
         run: python -m unittest
