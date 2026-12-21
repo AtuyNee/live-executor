@@ -1,6 +1,6 @@
 """Navigator refleks lokal + pengaman pipa frame & RAM.
 
-Latar (20 Des 2026):
+Hasil diskusi Muse–Claude atas penilaian pengguna (20 Des 2026):
 kegagalan sesi pemetaan bukan "ragu", tetapi buta lalu menebak —
 setiap observasi no_frame, tetapi script tetap tap START terjadwal dan
 back buta. Modul ini menegakkan kebalikannya:
@@ -17,7 +17,7 @@ back buta. Modul ini menegakkan kebalikannya:
 - Satu pemilik pipa per serial (flock) + token bucket proses ADB/tunnel
   baru, agar anti-pola banjir tunnel tidak terulang.
 - Guard RAM HP realistis game native: MemAvailable 1,1-1,5 GB itu
-  wajar (memang cara Android bekerja). Berhenti hanya
+  wajar (kata pengguna, dan memang cara Android bekerja). Berhenti hanya
   pada bukti nyata: game mati/PID berganti, foreground berganti tanpa
   tap, atau MemAvailable sangat rendah DAN swap hampir habis menetap.
 
@@ -168,6 +168,26 @@ class Observation:
     frame: Frame | None
     captured_at: float  # jam monotonik saat frame selesai diterima
     margin_ok: bool = True
+    # Kandidat terstruktur (mis. probe UIAutomator) untuk layar unknown:
+    # elemen safe hasil klasifikasi label; gated/forbidden tidak dipakai.
+    structured_candidates: tuple = ()
+
+
+def verification_mode(el: Element) -> str:
+    """Tier verifikasi proporsional risiko (prinsip pengguna 22 Des 2026).
+
+    Navigasi normal memang dibuat developer untuk diklik: jalan cepat
+    tanpa menunggu verifikasi transisi. Reversible: verifikasi ringan.
+    Gated/forbidden/popup iklan: eskalasi, tidak pernah otomatis.
+    """
+    if el.risk in ("gated", "forbidden"):
+        return "escalate"
+    if el.info.get("ad") or el.info.get("popup_ad"):
+        return "escalate"
+    if el.risk == "safe" and el.function in (
+            "navigate", "dismiss", "view_only"):
+        return "fast"
+    return "light"
 
 
 @dataclass
@@ -207,6 +227,7 @@ class Navigator:
         self.reflexes: dict[str, str] = {}  # screen -> element_id
         self._pending: dict | None = None   # aksi menunggu verifikasi
         self._unknown_since: float | None = None
+        self._structured_tried: set[str] = set()
         self._wait_since: float | None = None
         self.failures = 0
 
@@ -258,9 +279,23 @@ class Navigator:
                 or now - obs.captured_at > self.blind_after_s:
             return NavEvent("escalate", {"reason": "blind_no_frame",
                                          "action_taken": None})
-        ev = self._verify_pending(obs, now)
-        if ev is not None:
-            return ev
+        # Tier fast: verifikasi yang cocok tidak menghabiskan satu
+        # langkah; langsung lanjut memilih aksi berikutnya di step ini.
+        if self._pending and self._pending.get("mode") == "fast" \
+                and obs.captured_at >= self._pending["sent_at"] \
+                + self.pipeline_latency_s \
+                and obs.state in self._pending["expect"] \
+                and obs.confidence >= self.min_confidence:
+            pend, self._pending = self._pending, None
+            self.habits.record(pend["screen"], pend["element_id"],
+                               self.fingerprint_version, ok=True,
+                               latency_ms=(now - pend["sent_at"]) * 1000,
+                               now=now)
+            self.failures = 0
+        else:
+            ev = self._verify_pending(obs, now)
+            if ev is not None:
+                return ev
         if obs.state in self.wait_states \
                 and obs.confidence >= self.min_confidence:
             self._unknown_since = None
@@ -276,6 +311,22 @@ class Navigator:
                                      "waited_s": round(waited, 1)})
         self._wait_since = None
         if obs.state == UNKNOWN or obs.confidence < self.min_confidence:
+            # Layar unknown tetapi ada struktur aman (UIAutomator):
+            # pilih satu langkah navigasi safe yang belum dicoba,
+            # bukan membeku. Gated/iklan tidak pernah dipilih.
+            for cand in obs.structured_candidates:
+                if verification_mode(cand) != "fast":
+                    continue
+                if cand.id in self._structured_tried:
+                    continue
+                self._structured_tried.add(cand.id)
+                x, y = cand.tap_xy
+                sent_at = tap(x, y)
+                return NavEvent("acted", {
+                    "screen": UNKNOWN, "element": cand.id,
+                    "tap": [x, y], "via": "structured_safe",
+                    "verification": "fast", "awaiting_verify": False,
+                    "sent_at": sent_at})
             if self._unknown_since is None:
                 self._unknown_since = now
             if now - self._unknown_since >= self.unknown_escalate_s:
@@ -300,7 +351,8 @@ class Navigator:
             return NavEvent("escalate", {"reason": "elemen_tidak_di_skeleton",
                                          "screen": obs.state,
                                          "element": element_id})
-        if el.risk in ("gated", "forbidden"):
+        mode = verification_mode(el)
+        if mode == "escalate":
             return NavEvent("escalate", {"reason": f"elemen_{el.risk}",
                                          "screen": obs.state,
                                          "element": element_id,
@@ -325,7 +377,8 @@ class Navigator:
             self.route.pop(0)
         self._pending = {"screen": obs.state, "element_id": element_id,
                          "expect": el.expect, "sent_at": sent_at,
-                         "timeout_ms": timeout_ms}
+                         "timeout_ms": timeout_ms, "mode": mode}
         return NavEvent("reflex" if via == "reflex" else "acted", {
             "screen": obs.state, "element": element_id, "tap": [x, y],
-            "fast_path": fast, "awaiting_verify": True})
+            "fast_path": fast, "verification": mode,
+            "awaiting_verify": True})

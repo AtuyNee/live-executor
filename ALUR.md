@@ -56,8 +56,8 @@ sehingga game yang sedang loading ditutup berulang kali. Aturan baru
 |---|---|
 | Perantara (daemon/navigator) | mata, refleks, verifikasi, tunggu sabar |
 | Muse | tujuan, batas, peta skeleton, keputusan pengecualian |
-| Pengguna | izin sesi, keputusan sensitif (login/beli/pull) |
-| Alat bantu kode/review | offline bila diminta, tidak mengendalikan perangkat |
+| pengguna | izin sesi, keputusan sensitif (login/beli/pull) |
+| Alat bantu kode/review | bantu kode/review offline bila diminta, tidak mengendalikan perangkat |
 
 ## Global vs profil aplikasi
 
@@ -65,3 +65,18 @@ Alur di atas adalah inti global. Nama state, paket, koordinat persegi,
 popup, tur menu, dan aksi terlarang adalah data profil aplikasi
 (mis. `profiles/ak_bilibili.py` + atlas/skeleton-nya), bukan logika kaku
 di kernel. Aplikasi lain memakai alur yang sama dengan profilnya sendiri.
+
+## Tier risiko (22 Des 2026, prinsip pengguna)
+
+Navigasi normal memang dibuat developer untuk diklik, di game maupun
+aplikasi biasa. Verifikasi proporsional akibatnya:
+
+- **fast** — elemen `safe` navigate/dismiss/view_only: tap langsung,
+  verifikasi transisi yang cocok tidak menghabiskan langkah terpisah.
+- **light** — `reversible`: tap lalu verifikasi transisi seperti biasa.
+- **escalate** — `gated`/`forbidden` dan popup iklan (`info.ad`):
+  tidak pernah diklik otomatis, apa pun labelnya.
+- **unknown terstruktur** — layar belum dikenal tetapi probe
+  UIAutomator (`uiautomator_probe.py`) memberi kandidat navigasi
+  `safe`: satu langkah aman dicoba, tidak diulang, gated/iklan tidak
+  dipilih. Game canvas terdeteksi `canvas_only`, tanpa kandidat.

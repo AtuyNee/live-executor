@@ -57,6 +57,13 @@ Android (20 Des 2026, terbukti di perangkat nyata, sesi terawasi):
   lokal hanya untuk risiko safe/reversible, buta = berhenti input dan
   eskalasi (tidak ada tap/back tebakan), gated/forbidden tidak pernah
   fast-path.
+- Tier risiko navigasi (22 Des 2026): navigasi normal `safe`
+  berjalan fast tanpa verifikasi berlapis, `reversible` verifikasi
+  ringan, `gated`/`forbidden`/popup iklan tetap eskalasi.
+- `uiautomator_probe.py` — probe offline XML UIAutomator aplikasi
+  native menjadi skeleton persegi terklasifikasi risiko; game canvas
+  terdeteksi `canvas_only`. Kandidat hasil buruan qre dicatat di
+  `QRE-CANDIDATES.md`.
 - `android_adapter.py` — latest-frame buffer, klasifikasi template ROI
   + debounce, allowlist tap/swipe/key (BACK/HOME), cek ulang state
   sebelum act, runner ADB argv tetap.

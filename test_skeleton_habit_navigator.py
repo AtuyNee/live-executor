@@ -149,21 +149,23 @@ class TestNavigator(unittest.TestCase):
         # Frame tiba sebelum sent_at+L_pipa tidak boleh memverifikasi.
         ev = nav.step(self.obs("ak_main", captured=100.1), self.tap, now=100.1)
         self.assertEqual(ev.kind, "wait")
+        # Tier fast: verifikasi cocok langsung lanjut, tanpa langkah
+        # verifikasi terpisah; tidak ada rute/refleks lagi -> goal.
         ev = nav.step(self.obs("ak_main", captured=100.4), self.tap, now=100.4)
-        self.assertEqual(ev.kind, "acted")
-        self.assertEqual(ev.detail["to"], "ak_main")
+        self.assertEqual(ev.kind, "goal")
+        self.assertEqual(ev.detail["state"], "ak_main")
 
     def test_route_mail_and_back_without_claude(self):
         nav = Navigator(self.sk, HabitBook(), pipeline_latency_s=0.1)
         nav.set_route([("ak_main", "mail"), ("ak_mail", "back")])
         self.assertEqual(nav.step(self.obs("ak_main", 99.9), self.tap,
                                   now=100).kind, "acted")
+        # Fast tier: sampai ak_mail langsung tap back di step yang sama.
+        self.tap = lambda x, y: (self.taps.append((x, y)), 100.5)[1]
         ev = nav.step(self.obs("ak_mail", 100.5), self.tap, now=100.5)
-        self.assertEqual(ev.detail["to"], "ak_mail")
-        self.tap = lambda x, y: (self.taps.append((x, y)), 101.0)[1]
-        nav.step(self.obs("ak_mail", 100.9), self.tap, now=101)
+        self.assertEqual(ev.detail["element"], "back")
         ev = nav.step(self.obs("ak_main", 101.5), self.tap, now=101.5)
-        self.assertEqual(ev.detail["to"], "ak_main")
+        self.assertEqual(ev.kind, "goal")
         self.assertEqual(nav.step(self.obs("ak_main", 102), self.tap,
                                   now=102).kind, "goal")
         self.assertEqual(len(self.taps), 2)
