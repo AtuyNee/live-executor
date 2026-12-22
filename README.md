@@ -18,7 +18,7 @@ Program lokal deterministik yang menjalankan langkah playbook yang sudah
 disetujui, memverifikasi tiap transisi, dan mengeskalasi ke Muse saat ada
 yang tidak dikenal. Muse adalah supervisor (tujuan, batas, pengecualian);
 program ini adalah mata dan refleks lokalnya. Penjelasan sederhana:
-`ALUR.md`. Rancangan besar + keputusan tiap tahap: `ARSITEKTUR.md`.
+`ALUR.md`. Protokol tes perangkat nyata: `TESTING.md`. Rancangan besar + keputusan tiap tahap: `ARSITEKTUR.md`.
 
 Inti global tidak terikat aplikasi apa pun: nama state, koordinat, popup,
 dan aksi terlarang adalah data profil aplikasi (contoh:

@@ -20,6 +20,20 @@ from scrcpy_stream import (FLAG_CONFIG, FLAG_KEY_FRAME, CodecMeta,
                            ScrcpyStreamParser, SessionPacket)
 
 
+def decoder_or_skip(test):
+    try:
+        return LibAvH264Decoder()
+    except ScrcpyProtocolError as exc:
+        test.skipTest(f"libavcodec terverifikasi tidak tersedia: {exc}")
+
+
+def pipeline_or_skip(test, **kwargs):
+    try:
+        return ScrcpyLatestFramePipeline(**kwargs)
+    except ScrcpyProtocolError as exc:
+        test.skipTest(f"libavcodec terverifikasi tidak tersedia: {exc}")
+
+
 def media(payload: bytes, pts_us: int = 0, *, config=False, keyframe=False):
     flags = (FLAG_CONFIG if config else pts_us) | \
         (FLAG_KEY_FRAME if keyframe else 0)
@@ -162,7 +176,7 @@ class PipelineSyntheticTest(unittest.TestCase):
         config, aus = synth
         self.assertTrue(config)
         self.assertGreaterEqual(len(aus), 60)
-        pipeline = ScrcpyLatestFramePipeline()
+        pipeline = pipeline_or_skip(self)
         try:
             start = time.monotonic()
             pipeline.feed(stream_bytes(
@@ -200,7 +214,7 @@ class PipelineSyntheticTest(unittest.TestCase):
             self.skipTest("ffmpeg/ffprobe tidak tersedia")
         config, aus = synth
         now = [1000.0]
-        pipeline = ScrcpyLatestFramePipeline(clock=lambda: now[0])
+        pipeline = pipeline_or_skip(self, clock=lambda: now[0])
         try:
             pipeline.feed(stream_bytes(
                 [session(176, 400), media(config, config=True)]),
@@ -216,7 +230,7 @@ class PipelineSyntheticTest(unittest.TestCase):
             pipeline.close()
 
     def test_decoder_supported_libav_pair(self):
-        decoder = LibAvH264Decoder()
+        decoder = decoder_or_skip(self)
         try:
             self.assertIn((decoder.libavcodec_major,
                            decoder.libavutil_major),
@@ -229,7 +243,7 @@ class PipelineSyntheticTest(unittest.TestCase):
         if synth is None:
             self.skipTest("ffmpeg/ffprobe tidak tersedia")
         config, aus = synth
-        pipeline = ScrcpyLatestFramePipeline()
+        pipeline = pipeline_or_skip(self)
         try:
             pipeline.feed(stream_bytes(
                 [session(176, 400), media(config, config=True)]))
@@ -252,7 +266,7 @@ class PipelineSyntheticTest(unittest.TestCase):
             pipeline.close()
 
     def test_decoder_rejects_after_close(self):
-        decoder = LibAvH264Decoder()
+        decoder = decoder_or_skip(self)
         decoder.close()
         with self.assertRaises(ScrcpyProtocolError):
             decoder.decode(b"\x00\x00\x00\x01\x67", pts_us=0,
