@@ -74,10 +74,10 @@ class ParserTest(unittest.TestCase):
     def test_device_meta_and_no_stream_meta(self):
         parser = ScrcpyStreamParser(send_device_meta=True,
                                     send_stream_meta=False)
-        blob = stream_bytes([media(b"x", pts_us=5)], device="Test Phone",
+        blob = stream_bytes([media(b"x", pts_us=5)], device="Redmi 13C",
                             codec=None)
         events = parser.feed(blob)
-        self.assertEqual(events[0], DeviceMeta("Test Phone"))
+        self.assertEqual(events[0], DeviceMeta("Redmi 13C"))
         self.assertEqual(events[1].payload, b"x")
 
     def test_oversize_and_zero_packet_rejected(self):
@@ -160,10 +160,6 @@ class PipelineSyntheticTest(unittest.TestCase):
         if synth is None:
             self.skipTest("ffmpeg/ffprobe tidak tersedia")
         config, aus = synth
-        try:
-            LibAvH264Decoder().close()
-        except (OSError, ScrcpyProtocolError) as e:
-            self.skipTest(f"libavcodec 62 tidak tersedia: {e}")
         self.assertTrue(config)
         self.assertGreaterEqual(len(aus), 60)
         pipeline = ScrcpyLatestFramePipeline()
@@ -203,10 +199,6 @@ class PipelineSyntheticTest(unittest.TestCase):
         if synth is None:
             self.skipTest("ffmpeg/ffprobe tidak tersedia")
         config, aus = synth
-        try:
-            LibAvH264Decoder().close()
-        except (OSError, ScrcpyProtocolError) as e:
-            self.skipTest(f"libavcodec 62 tidak tersedia: {e}")
         now = [1000.0]
         pipeline = ScrcpyLatestFramePipeline(clock=lambda: now[0])
         try:
@@ -223,11 +215,44 @@ class PipelineSyntheticTest(unittest.TestCase):
         finally:
             pipeline.close()
 
-    def test_decoder_rejects_after_close(self):
+    def test_decoder_supported_libav_pair(self):
+        decoder = LibAvH264Decoder()
         try:
-            decoder = LibAvH264Decoder()
-        except (OSError, ScrcpyProtocolError) as e:
-            self.skipTest(f"libavcodec 62 tidak tersedia: {e}")
+            self.assertIn((decoder.libavcodec_major,
+                           decoder.libavutil_major),
+                          {(62, 60), (63, 61)})
+        finally:
+            decoder.close()
+
+    def test_paced_30fps_decode_lag(self):
+        synth = synthetic_h264(seconds=2)
+        if synth is None:
+            self.skipTest("ffmpeg/ffprobe tidak tersedia")
+        config, aus = synth
+        pipeline = ScrcpyLatestFramePipeline()
+        try:
+            pipeline.feed(stream_bytes(
+                [session(176, 400), media(config, config=True)]))
+            start = time.monotonic()
+            for i, au in enumerate(aus[:45]):
+                target = start + i / 30.0
+                delay = target - time.monotonic()
+                if delay > 0:
+                    time.sleep(delay)
+                pipeline.feed(media(au, pts_us=i * 33333,
+                                    keyframe=(i % 30 == 0)))
+            summary = pipeline.summary()
+            print(f"\n[paced 30fps] frames={summary['frames']} "
+                  f"pipe_lag_p50={summary['pipe_lag_p50_ms']}ms "
+                  f"pipe_lag_p95={summary['pipe_lag_p95_ms']}ms "
+                  f"first_frame={summary['first_frame_s']}s")
+            self.assertGreaterEqual(summary["frames"], 43)
+            self.assertLess(summary["pipe_lag_p95_ms"], 100)
+        finally:
+            pipeline.close()
+
+    def test_decoder_rejects_after_close(self):
+        decoder = LibAvH264Decoder()
         decoder.close()
         with self.assertRaises(ScrcpyProtocolError):
             decoder.decode(b"\x00\x00\x00\x01\x67", pts_us=0,

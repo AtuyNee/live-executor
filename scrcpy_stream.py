@@ -43,10 +43,15 @@ Alasan terukur offline 20 Des 2026 (stream sintetis 352x800/30fps):
 
 Batas jujur ctypes: offset field AVPacket (data=24, size=32, pts=8,
 dts=16, flags=40) dan AVFrame (data[0]=0, linesize[0]=64, width=104,
-height=108, format=116) adalah layout libavcodec 62 / libavutil 60
-(ffmpeg 8.1 saat diukur) dan diverifikasi empiris saat runtime: versi
-major wajib 62 dan dimensi/format frame pertama wajib masuk akal,
-selain itu decoder menolak jalan (fail loud, bukan frame sampah).
+height=108, format=116) diverifikasi dari urutan deklarasi header
+resmi FFmpeg untuk pasangan libavcodec 62/libavutil 60 dan
+libavcodec 63/libavutil 61 (FFmpeg 9.1: packet.h AVPacket mulai
+buf/pts/dts/data/size/stream_index/flags; frame.h AVFrame mulai
+data[8]/linesize[8]/extended_data/width/height/nb_samples/format).
+Field yang dipakai tidak berubah offset pada kedua pasangan itu.
+Runtime tetap fail-loud: pasangan major wajib salah satu yang
+terverifikasi dan dimensi/format frame pertama wajib masuk akal,
+selain itu decoder menolak jalan (bukan frame sampah).
 Frame yang dikeluarkan adalah plane Y (luma) apa adanya — itu yang
 dibutuhkan perception.Frame grayscale; konversi range tidak dilakukan.
 
@@ -243,15 +248,40 @@ class LibAvH264Decoder:
     AV_PIX_FMT_YUVJ420P = 12
     AV_PKT_FLAG_KEY = 0x0001
 
+    # Pasangan (libavcodec, libavutil) yang offset field terpakainya
+    # sudah diverifikasi dari header resmi FFmpeg. Jangan tambah versi
+    # baru hanya karena soname-nya ada: urutan deklarasi AVFrame/
+    # AVPacket wajib dicek dulu (lihat docstring modul).
+    _SUPPORTED = {62: 60, 63: 61}
+
     def __init__(self):
-        self._avc = ctypes.CDLL("libavcodec.so.62")
-        self._avu = ctypes.CDLL("libavutil.so.60")
-        version = self._avc.avcodec_version()
-        major = version >> 16
-        if major != 62:
+        self._avc = None
+        self._avu = None
+        errors = []
+        for avc_major, avu_major in sorted(self._SUPPORTED.items(),
+                                           reverse=True):
+            try:
+                avc = ctypes.CDLL(f"libavcodec.so.{avc_major}")
+                avu = ctypes.CDLL(f"libavutil.so.{avu_major}")
+            except OSError as exc:
+                errors.append(str(exc))
+                continue
+            if (avc.avcodec_version() >> 16) != avc_major or \
+                    (avu.avutil_version() >> 16) != avu_major:
+                errors.append(
+                    f"versi runtime libavcodec/libavutil tidak cocok "
+                    f"dengan soname {avc_major}/{avu_major}")
+                continue
+            self._avc, self._avu = avc, avu
+            self.libavcodec_major = avc_major
+            self.libavutil_major = avu_major
+            break
+        if self._avc is None:
             raise ScrcpyProtocolError(
-                f"libavcodec major {major} != 62; offset struct belum "
-                "terverifikasi untuk versi ini, decoder menolak jalan")
+                "pasangan libavcodec/libavutil terverifikasi "
+                f"{sorted(self._SUPPORTED.items())} tidak tersedia; "
+                "offset struct versi lain belum terverifikasi, decoder "
+                f"menolak jalan ({'; '.join(errors)})")
         VP = ctypes.c_void_p
         avc, avu = self._avc, self._avu
         avc.avcodec_find_decoder.restype = VP

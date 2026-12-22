@@ -80,3 +80,43 @@ aplikasi biasa. Verifikasi proporsional akibatnya:
   UIAutomator (`uiautomator_probe.py`) memberi kandidat navigasi
   `safe`: satu langkah aman dicoba, tidak diulang, gated/iklan tidak
   dipilih. Game canvas terdeteksi `canvas_only`, tanpa kandidat.
+
+## Kanal input persisten + micro-playbook (22 Des 2026)
+
+- **Kanal input persisten** (`input_channel.py`): satu proses
+  `adb shell` jangka panjang, perintah `input ...` lewat stdin,
+  penanda selesai unik per aksi. Fallback runner sekali-jalan hanya
+  bila kanal mati sebelum perintah terkirim. Ack timeout = efek
+  tidak diketahui: tidak ada retry/fallback aksi yang sama.
+  Circuit breaker mencegah banjir proses/tunnel. Benchmark lokal
+  (`bench_input_channel.py`, /bin/sh pengganti adb shell, n=200):
+  persisten p50 0,038 ms vs spawn/aksi p50 0,991 ms overhead lokal.
+  Itu bukan latensi perangkat/jaringan.
+- **Micro-playbook** (`micro_playbook.py`): supervisor memberi
+  rencana 1-5 langkah (target 3-5) sekali; divalidasi terhadap
+  skeleton sebelum jalan (elemen gated/forbidden/popup iklan
+  menolak seluruh rencana), dijalankan lokal oleh Navigator, dan
+  berhenti mengeskalasi bila layar dikenal menyimpang dari prediksi
+  (`micro_diverged`, tanpa tap tambahan).
+
+## Data real perangkat (22 Des 2026)
+
+- Probe UIAutomator Settings: label anak digabungkan ke parent
+  clickable; hasil 17 safe, 2 reversible, 0 gated. Dump XML
+  3,9-4,1 detik, terlalu lambat untuk verifikasi tiap hop.
+- Kanal input persisten ack bersih lewat jaringan, tetapi tidak
+  lebih cepat di perangkat nyata: p50 525,1 ms vs spawn 495,7 ms.
+  Biaya dominan perintah input di device + jaringan.
+- Batch 3 tap dalam satu shell menang jelas: 473-535 ms vs serial
+  1.079-1.712 ms.
+- Decoder scrcpy menerima pasangan libavcodec/libavutil terverifikasi
+  62/60 dan 63/61; versi lain ditolak fail-loud.
+- Micro-plan menu dengan frame: hop berubah 591-1.625 ms, verdict
+  `changed_unverified` karena belum ada template layar tujuan.
+- Stream cloud game Endfield via CloudMoon belum tercapai pada tes
+  ini: iklan Gemini/redirect terbuka dan teks Close justru membuka
+  aplikasi lain. Angka frame iklan bukan bukti stream game.
+- Pelajaran iklan: rewarded ad ditunggu selesai (durasi habis,
+  tombol tutup/X muncul, reward diberikan) lalu Back; redirect
+  tanpa reward langsung Back sampai layar fokus utama. Jangan
+  mempercayai teks Close/X di dalam iklan.

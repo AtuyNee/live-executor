@@ -64,6 +64,22 @@ Android (20 Des 2026, terbukti di perangkat nyata, sesi terawasi):
   native menjadi skeleton persegi terklasifikasi risiko; game canvas
   terdeteksi `canvas_only`. Kandidat hasil buruan qre dicatat di
   `QRE-CANDIDATES.md`.
+- `input_channel.py` — kanal input persisten: satu `adb shell`
+  jangka panjang untuk tap/swipe/key, fallback hanya bila kanal mati
+  sebelum perintah terkirim, ack timeout tidak di-retry (anti tap
+  ganda), circuit breaker. Data real 22 Des 2026: ack bersih tetapi
+  tidak lebih cepat dari spawn (p50 525,1 vs 495,7 ms); batch 3 tap
+  satu shell 473-535 ms vs serial 1.079-1.712 ms.
+- `stream_profile.py` — verifikasi transisi dari frame latest-frame,
+  tier streaming adaptif, batch input aman, loading watcher. Hop menu
+  nyata 591-1.625 ms dengan verdict `changed_unverified` (belum ada
+  template tujuan). Stream cloud game Endfield via CloudMoon belum
+  tercapai pada tes 22 Des 2026 karena iklan/redirect; rewarded ad
+  ditunggu selesai lalu Back, redirect langsung Back.
+- `micro_playbook.py` — rencana aman 1-5 langkah dari supervisor,
+  divalidasi terhadap skeleton (gated/forbidden/popup iklan menolak
+  seluruh rencana), dijalankan lokal oleh Navigator, divergensi
+  layar = berhenti + eskalasi tanpa tap tambahan.
 - `android_adapter.py` — latest-frame buffer, klasifikasi template ROI
   + debounce, allowlist tap/swipe/key (BACK/HOME), cek ulang state
   sebelum act, runner ADB argv tetap.

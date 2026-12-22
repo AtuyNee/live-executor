@@ -27,9 +27,12 @@ class TestProbe(unittest.TestCase):
         self.assertEqual(by["beranda"].risk, "safe")
         self.assertEqual(by["kirim"].risk, "gated")
         self.assertEqual(by["sponsored_ad"].risk, "gated")
-        self.assertEqual(by["sesuatu"].risk, "reversible")
+        # Berlabel, bukan gated/iklan/konfirmasi: navigasi menu normal
+        # = safe (prinsip pengguna; label anak Settings 22 Des 2026).
+        self.assertEqual(by["sesuatu"].risk, "safe")
         self.assertFalse(r.canvas_only)
-        self.assertEqual([e.id for e in r.safe_candidates], ["beranda"])
+        self.assertEqual([e.id for e in r.safe_candidates],
+                         ["beranda", "sesuatu"])
 
     def test_canvas_only_no_safe(self):
         r = parse_uiautomator_xml(CANVAS, 720, 1600)
@@ -64,11 +67,15 @@ class TestRiskTier(unittest.TestCase):
         self.assertEqual(ev.detail["via"], "structured_safe")
         self.assertEqual(ev.detail["element"], "beranda")
         self.assertEqual(len(taps), 1)
-        # Kandidat sama tidak dicoba dua kali; gated tidak dipilih.
+        # Kandidat safe berikutnya boleh dicoba sekali; gated tidak
+        # pernah dipilih, dan tidak ada kandidat yang diulang.
         ev = nav.step(obs, lambda x, y: taps.append((x, y)) or 101.0,
                       now=101)
+        self.assertEqual(ev.detail["element"], "sesuatu")
+        ev = nav.step(obs, lambda x, y: taps.append((x, y)) or 102.0,
+                      now=102)
         self.assertEqual(ev.kind, "wait")
-        self.assertEqual(len(taps), 1)
+        self.assertEqual(len(taps), 2)
 
 
 if __name__ == "__main__":
