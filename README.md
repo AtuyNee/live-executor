@@ -1,534 +1,543 @@
+**English** | [Bahasa Indonesia](README.id.md)
+
 # live-executor — Muse live intermediary for visual navigation
 
 **Muse personal agent live executor**: a local, deterministic
-intermediary (perantara live) that gives a Muse agent fast eyes and
-reflexes — latest-frame perception, a visual skeleton of interactive
-rectangles, habit learning, a state-machine navigator, and adapters for
-Android (scrcpy/ADB), browser, HTTP/JSON, and CLI. Muse supervises;
-this program executes approved playbook steps locally and escalates
+intermediary that gives a Muse agent fast eyes and reflexes —
+latest-frame perception, a visual skeleton of interactive rectangles,
+habit learning, a state-machine navigator, and adapters for Android
+(scrcpy/ADB), browser, HTTP/JSON, and CLI. Muse supervises; this
+program executes approved playbook steps locally and escalates
 anything unknown or gated.
 
 Keywords: Muse, Muse personal agent, AI agent, automation,
 live-executor, visual navigation, skeleton, habit, navigator,
 state machine, Android, scrcpy, browser automation, Python.
 
-## Perantara live global — kernel, daemon, adapter HTTP/CLI/browser/Android, supervisor
+## Global live intermediary — kernel, daemon, HTTP/CLI/browser/Android adapters, supervisor
 
-Program lokal deterministik yang menjalankan langkah playbook yang sudah
-disetujui, memverifikasi tiap transisi, dan mengeskalasi ke Muse saat ada
-yang tidak dikenal. Muse adalah supervisor (tujuan, batas, pengecualian);
-program ini adalah mata dan refleks lokalnya. Penjelasan sederhana:
-`ALUR.md`. Protokol tes perangkat nyata: `TESTING.md`. Rancangan besar + keputusan tiap tahap: `ARSITEKTUR.md`.
+A local, deterministic program that executes approved playbook steps,
+verifies every transition, and escalates to Muse whenever something
+is unknown. Muse is the supervisor (goal, limits, exceptions); this
+program is its local eyes and reflexes. Plain-language explanation:
+`FLOW.md`. Real-device testing protocol: `TESTING.en.md`. The big
+design and per-stage decisions: `ARCHITECTURE.md`.
 
-Inti global tidak terikat aplikasi apa pun: nama state, koordinat, popup,
-dan aksi terlarang adalah data profil aplikasi (contoh:
-`profiles/ak_bilibili.py`), bukan logika di kernel.
+The global core is not tied to any application: state names,
+coordinates, popups, and forbidden actions are application profile
+data (example: `profiles/ak_bilibili.py`), not kernel logic.
 
-Jalankan (inti stdlib saja; modul Android butuh numpy, Pillow untuk
-snapshot/atlas, libavcodec untuk decoder scrcpy, adb + scrcpy-server
-untuk perangkat nyata):
+Run it (core is stdlib-only; the Android modules need numpy, Pillow
+for snapshots/atlas, libavcodec for the scrcpy decoder, and
+adb + scrcpy-server for a real device):
 
-    python3 -m unittest -v        # 364 test, ~3,3 menit (subprocess, Chromium nyata, jam nyata; fuzz 5000 kasus)
-    python3 demo.py               # 5 skenario simulasi
-    python3 bench.py              # menulis BENCHMARK.md (~30 s; --quick ~7 s)
-    python3 bench_browser.py      # latensi BrowserAdapter (Chromium lokal + fixture loopback)
+    python3 -m unittest -v        # 364 tests, ~3.3 minutes (subprocesses, real Chromium, real clock; 5000-case fuzz)
+    python3 demo.py               # 5 simulated scenarios
+    python3 bench.py              # writes BENCHMARK.md (~30 s; --quick ~7 s)
+    python3 bench_browser.py      # BrowserAdapter latency (local Chromium + loopback fixture)
 
-Test browser butuh Chromium lokal (`BROWSER_TEST_CHROME=/path/chrome`,
-`LIVE_EXECUTOR_CHROME`, atau `chromium`/`google-chrome` di PATH); tanpa
-Chromium test itu dilewati (skip dengan alasan), bukan dianggap lulus.
+Browser tests need a local Chromium (`BROWSER_TEST_CHROME=/path/chrome`,
+`LIVE_EXECUTOR_CHROME`, or `chromium`/`google-chrome` on PATH); without
+Chromium those tests are skipped (with a reason), not counted as passed.
 
-Android (20 Des 2026, terbukti di perangkat nyata, sesi terawasi):
-- Fase A — pipa frame persisten scrcpy-server → decoder libavcodec
-  per paket (`scrcpy_stream.py`): frame terbaru saja, frame lama dibuang,
-  tanpa input; lulus gerbang fps/lag/restart.
-- Fase B — refleks START dari frame nyata + settle popup dikenal dengan
-  batas dismiss keras (maks 3, lalu eskalasi; insiden dismiss 67× sudah
-  diperbaiki dan diregresi di test).
-- Fase C — tur menu aman (missions/friends/squads/operators/terminal/
-  base pada profil contoh) dengan verifikasi transisi tiap langkah.
-- Fase D — rute main → mail → back tercatat sebagai habit; fast-path
-  habit BELUM diaktifkan (baru pencatatan + test offline).
-- `android_flow.py` — keputusan masuk sesi: resume dari state saat itu,
-  launch hanya bila aplikasi terbukti belum berjalan, TIDAK ADA
-  force-stop di alur rutin, state connecting/loading ditunggu sabar,
-  unknown stabil = eskalasi dan berhenti.
+Android (20 Dec 2026, proven on a real device, supervised sessions):
+- Phase A — persistent scrcpy-server frame pipe → per-packet libavcodec
+  decoder (`scrcpy_stream.py`): latest frame only, stale frames dropped,
+  no input; passes the fps/lag/restart gates.
+- Phase B — START reflex from real frames + settling known popups with a
+  hard dismiss limit (max 3, then escalate; the 67× dismiss incident is
+  fixed and regression-tested).
+- Phase C — safe menu tour (missions/friends/squads/operators/terminal/
+  base on the example profile) with transition verification at every step.
+- Phase D — main → mail → back route recorded as a habit; the habit
+  fast-path is NOT enabled yet (recording + offline tests only).
+- `android_flow.py` — session entry decisions: resume from the current
+  state, launch only if the app is proven not running, NO force-stop in
+  the routine flow, connecting/loading states are waited out patiently,
+  a stable unknown = escalate and stop.
 - `skeleton.py` / `navigator.py` / `habit.py` / `perception.py` —
-  persegi elemen interaktif berlabel fungsi/risiko/koordinat, refleks
-  lokal hanya untuk risiko safe/reversible, buta = berhenti input dan
-  eskalasi (tidak ada tap/back tebakan), gated/forbidden tidak pernah
-  fast-path.
-- Tier risiko navigasi (22 Des 2026): navigasi normal `safe`
-  berjalan fast tanpa verifikasi berlapis, `reversible` verifikasi
-  ringan, `gated`/`forbidden`/popup iklan tetap eskalasi.
-- `uiautomator_probe.py` — probe offline XML UIAutomator aplikasi
-  native menjadi skeleton persegi terklasifikasi risiko; game canvas
-  terdeteksi `canvas_only`. Kandidat hasil buruan qre dicatat di
+  interactive rectangles labeled with function/risk/coordinates, local
+  reflexes only for safe/reversible risk, blind = stop input and
+  escalate (no guessed tap/back), gated/forbidden never fast-pathed.
+- Navigation risk tiers (22 Dec 2026): normal `safe` navigation runs
+  fast without layered verification, `reversible` gets light
+  verification, `gated`/`forbidden`/ad popups still escalate.
+- `uiautomator_probe.py` — offline probe turning native-app UIAutomator
+  XML into a risk-classified rectangle skeleton; canvas games are
+  detected as `canvas_only`. Candidates found by qre are recorded in
   `QRE-CANDIDATES.md`.
-- `input_channel.py` — kanal input persisten: satu `adb shell`
-  jangka panjang untuk tap/swipe/key, fallback hanya bila kanal mati
-  sebelum perintah terkirim, ack timeout tidak di-retry (anti tap
-  ganda), circuit breaker. Data real 22 Des 2026: ack bersih tetapi
-  tidak lebih cepat dari spawn (p50 525,1 vs 495,7 ms); batch 3 tap
-  satu shell 473-535 ms vs serial 1.079-1.712 ms.
-- `stream_profile.py` — verifikasi transisi dari frame latest-frame,
-  tier streaming adaptif, batch input aman, loading watcher. Hop menu
-  nyata 591-1.625 ms dengan verdict `changed_unverified` (belum ada
-  template tujuan). Stream cloud game Endfield via CloudMoon belum
-  tercapai pada tes 22 Des 2026 karena iklan/redirect; rewarded ad
-  ditunggu selesai lalu Back, redirect langsung Back.
-- `micro_playbook.py` — rencana aman 1-5 langkah dari supervisor,
-  divalidasi terhadap skeleton (gated/forbidden/popup iklan menolak
-  seluruh rencana), dijalankan lokal oleh Navigator, divergensi
-  layar = berhenti + eskalasi tanpa tap tambahan.
-- `android_adapter.py` — latest-frame buffer, klasifikasi template ROI
-  + debounce, allowlist tap/swipe/key (BACK/HOME), cek ulang state
-  sebelum act, runner ADB argv tetap.
-- `android_live.py` — atlas state + monitor event, sumber frame
-  screenrecord/ffmpeg (jalur lama; jalur utama kini scrcpy_stream).
-- `profiles/ak_bilibili.py` — contoh profil aplikasi. Atlas/skeleton
-  JSON hasil pemetaan perangkat tertentu tidak disertakan; buat sendiri
-  untuk perangkatmu. Skrip sesi perangkat juga tidak disertakan.
-- `playbooks/android-test.json` + `android-test-back.json` — contoh
-  playbook tes Settings; template wajib dikalibrasi sendiri.
+- `input_channel.py` — persistent input channel: one long-lived
+  `adb shell` for tap/swipe/key, fallback only if the channel dies
+  before the command is sent, ack timeouts are never retried (no double
+  taps), circuit breaker. Real data, 22 Dec 2026: clean acks but no
+  faster than spawn (p50 525.1 vs 495.7 ms); a batch of 3 taps in one
+  shell 473-535 ms vs serial 1,079-1,712 ms.
+- `stream_profile.py` — transition verification from latest-frame
+  frames, adaptive streaming tiers, safe input batches, loading
+  watcher. Real menu hops 591-1,625 ms with a `changed_unverified`
+  verdict (no destination template yet). Endfield cloud-game streaming
+  via CloudMoon was not reached in the 22 Dec 2026 test because of
+  ads/redirects; rewarded ads are waited out then Back, redirects get
+  an immediate Back.
+- `micro_playbook.py` — a safe 1-5 step plan from the supervisor,
+  validated against the skeleton (gated/forbidden/ad popup rejects the
+  whole plan), executed locally by the Navigator, screen divergence =
+  stop + escalate with no extra tap.
+- `android_adapter.py` — latest-frame buffer, ROI template
+  classification + debounce, tap/swipe/key allowlist (BACK/HOME),
+  state re-check before acting, fixed-argv ADB runner.
+- `android_live.py` — state atlas + event monitor, screenrecord/ffmpeg
+  frame source (the old path; the main path is now scrcpy_stream).
+- `profiles/ak_bilibili.py` — example application profile. Atlas/skeleton
+  JSON from mapping a specific device is not included; make your own
+  for your device. Device session scripts are not included either.
+- `playbooks/android-test.json` + `android-test-back.json` — example
+  Settings test playbooks; templates must be calibrated yourself.
 
 Daemon + CLI:
 
     python3 daemon.py --socket /tmp/le-$UID/d.sock --state-dir ~/.local/state/live-executor &
     python3 cli.py --socket /tmp/le-$UID/d.sock status
-    python3 cli.py --socket ... run demo.json --sim happy --wait     # exit 0 = goal, 3 = bukan goal
-    python3 fixture_web.py --port 0 &                               # mencetak "PORT <n>"
+    python3 cli.py --socket ... run demo.json --sim happy --wait     # exit 0 = goal, 3 = not goal
+    python3 fixture_web.py --port 0 &                               # prints "PORT <n>"
     python3 cli.py --socket ... run browser-job.json --browser http://127.0.0.1:<n>/ --wait
     python3 cli.py --socket ... run browser-job.json --browser http://127.0.0.1:<n>/v/login/ --wait  # -> sensitive
     python3 cli.py --socket ... events --since 0 --follow
     python3 cli.py --socket ... escalations
-    python3 cli.py --socket ... resolve esc-XXXXXXXXXXXX --abort --note "alasan"
+    python3 cli.py --socket ... resolve esc-XXXXXXXXXXXX --abort --note "reason"
 
-(Default socket: `$LIVE_EXECUTOR_SOCKET`, lalu `$XDG_RUNTIME_DIR/live-executor/daemon.sock`,
-lalu `/tmp/live-executor-<uid>/daemon.sock`.)
+(Default socket: `$LIVE_EXECUTOR_SOCKET`, then `$XDG_RUNTIME_DIR/live-executor/daemon.sock`,
+then `/tmp/live-executor-<uid>/daemon.sock`.)
 
-## Isi
+## Contents
 
-Tahap 1 (simulasi):
-- `kernel.py` — `Executor` + kontrak data (`Observation`, `Action`,
-  `ActResult`, `Transition`, `RunResult`), jam suntikan.
-- `playbook.py` — loader JSON ketat + validator semantik.
+Stage 1 (simulation):
+- `kernel.py` — `Executor` + data contracts (`Observation`, `Action`,
+  `ActResult`, `Transition`, `RunResult`), injected clock.
+- `playbook.py` — strict JSON loader + semantic validator.
 - `adapters.py` — `SimulatedAdapter`. `demo.py`, `playbooks/demo.json`.
-- `test_kernel.py`, `test_playbook.py` — 77 test.
+- `test_kernel.py`, `test_playbook.py` — 77 tests.
 
-Tahap 2 (19 Des 2026):
-- `http_adapter.py` — `HttpJsonAdapter`, adapter nyata pertama (kontrak
-  wire lengkap di docstring). `GET /state` → `Observation`, `POST /actions`
-  `{kind, target, args, request_id, if_state}` → `ActResult`.
-- `fixture_server.py` — server HTTP stdlib (loopback saja) dengan state
-  machine job/wizard dan injeksi fault lewat query/header/env/`/_control`;
-  `FixtureProcess` menjalankannya sebagai subprocess pada port ephemeral.
-- `playbooks/http-job.json` — playbook untuk fixture tersebut.
-- `perception.py` — frame grayscale, parser PPM P6/PGM P5, downsample,
-  aHash/dHash, diff mean-abs, sidik ROI (mean/std/dHash), classifier
-  template ROI dengan confidence-margin, debouncer K frame.
-- `test_http_adapter.py` (33 test), `test_perception.py` (27 test).
-- `bench_http.py` — benchmark HTTP lama (digantikan `bench.py`, tetap jalan).
+Stage 2 (19 Dec 2026):
+- `http_adapter.py` — `HttpJsonAdapter`, the first real adapter (full
+  wire contract in the docstring). `GET /state` → `Observation`,
+  `POST /actions` `{kind, target, args, request_id, if_state}` → `ActResult`.
+- `fixture_server.py` — stdlib HTTP server (loopback only) with a
+  job/wizard state machine and fault injection via query/header/env/`/_control`;
+  `FixtureProcess` runs it as a subprocess on an ephemeral port.
+- `playbooks/http-job.json` — playbook for that fixture.
+- `perception.py` — grayscale frames, PPM P6/PGM P5 parser, downsample,
+  aHash/dHash, mean-abs diff, ROI fingerprints (mean/std/dHash), ROI
+  template classifier with confidence margin, K-frame debouncer.
+- `test_http_adapter.py` (33 tests), `test_perception.py` (27 tests).
+- `bench_http.py` — old HTTP benchmark (replaced by `bench.py`, still works).
 
-Tahap 3 (19 Des 2026):
-- `daemon.py` — daemon HTTP/JSON di atas Unix socket. Endpoint, spesifikasi
-  adapter, dan jaminan lengkap di docstring modul.
-- `cli.py` — klien + CLI (`status`, `events`, `run`, `runs`, `stop`,
+Stage 3 (19 Dec 2026):
+- `daemon.py` — HTTP/JSON daemon over a Unix socket. Endpoints, adapter
+  specs, and guarantees are in the module docstring.
+- `cli.py` — client + CLI (`status`, `events`, `run`, `runs`, `stop`,
   `escalations`, `resolve`).
-- `cli_adapter.py` — `CliJsonAdapter`: adapter API/CLI lokal nyata lewat
-  subprocess. `fixture_cli.py` — fixture CLI dengan file state + fault.
-- `kernel.py` — tambahan kecil: hook `on_event` (event live ke daemon).
-  `http_adapter.parse_state_payload` — parser payload bersama HTTP/CLI.
+- `cli_adapter.py` — `CliJsonAdapter`: a real local API/CLI adapter via
+  subprocess. `fixture_cli.py` — CLI fixture with a state file + faults.
+- `kernel.py` — small addition: the `on_event` hook (live events to the
+  daemon). `http_adapter.parse_state_payload` — shared HTTP/CLI payload parser.
 - `test_daemon.py` (38), `test_cli_adapter.py` (30), `test_fuzz.py` (4,
-  termasuk 5000 kasus acak + 2 test mutan), +3 test `on_event` di `test_kernel.py`.
+  including 5000 random cases + 2 mutant tests), +3 `on_event` tests in
+  `test_kernel.py`.
 - `bench.py` -> `BENCHMARK.md`.
 
-Tahap 4 (19 Des 2026):
-- `cdp.py` — klien Chrome DevTools Protocol lewat `--remote-debugging-pipe`
-  (socketpair Unix, pesan JSON dipisah NUL, sesi halaman `flatten`), sinkron
-  tanpa thread pembaca, tenggat total per operasi, pesan masuk terpotong tetap
-  utuh di buffer, pesan keluar terpotong menutup transport, balasan basi dan
-  event sesi asing dibuang. (Review tahap 4 mengganti klien WebSocket/port TCP.)
-- `browser_adapter.py` — `BrowserAdapter` (Chromium headless lokal) +
-  `ChromiumProcess`. Kontrak lengkap di docstring modul.
-- `fixture_web.py` — server HTTP loopback dengan alur home → form → loading →
-  review → done dan 24 varian fault lewat path `/v/<varian>/`; preset
-  `FIXTURE_WEB_STATE_RULES` / `FIXTURE_WEB_ACTIONS` (registry kode).
+Stage 4 (19 Dec 2026):
+- `cdp.py` — Chrome DevTools Protocol client over `--remote-debugging-pipe`
+  (Unix socketpair, NUL-separated JSON messages, `flatten` page sessions),
+  synchronous with no reader thread, a total deadline per operation,
+  truncated inbound messages stay intact in the buffer, a truncated
+  outbound message closes the transport, stale replies and foreign-session
+  events are discarded. (The stage-4 review replaced the WebSocket/TCP-port client.)
+- `browser_adapter.py` — `BrowserAdapter` (local headless Chromium) +
+  `ChromiumProcess`. Full contract in the module docstring.
+- `fixture_web.py` — loopback HTTP server with a home → form → loading →
+  review → done flow and 24 fault variants via `/v/<variant>/` paths;
+  `FIXTURE_WEB_STATE_RULES` / `FIXTURE_WEB_ACTIONS` presets (code registry).
 - `playbooks/browser-job.json`.
-- `daemon.py` — tipe adapter `browser` profil `fixture_web` (registry kode),
-  Chromium dijalankan setelah lease didapat. `cli.py run --browser URL`.
-- `supervisor.py` — supervisor awal untuk Muse (API + CLI JSON-lines).
-- `playbook.py` — `captcha_required` masuk jaring pengaman sensitif bawaan.
-- `test_browser_adapter.py` (40, Chromium nyata), `test_supervisor.py` (19),
+- `daemon.py` — `browser` adapter type with the `fixture_web` profile (code
+  registry); Chromium starts after the lease is acquired. `cli.py run --browser URL`.
+- `supervisor.py` — initial supervisor for Muse (API + JSON-lines CLI).
+- `playbook.py` — `captcha_required` joins the built-in sensitive safety net.
+- `test_browser_adapter.py` (40, real Chromium), `test_supervisor.py` (19),
   `test_daemon.py` (43 total). `bench_browser.py`.
 
-Tahap 5–6 (20 Des 2026, Android):
-- `perception.py` — tambahan CellGrid diff, DynamicMask area dekoratif,
-  TimeDebouncer; OCR sparse, bukan tiap frame.
+Stages 5–6 (20 Dec 2026, Android):
+- `perception.py` — added CellGrid diff, decorative-area DynamicMask,
+  TimeDebouncer; sparse OCR, not every frame.
 - `skeleton.py`, `habit.py`, `navigator.py`, `android_flow.py`,
   `scrcpy_stream.py`, `android_live.py`, `android_adapter.py`,
-  `confusion_atlas.py`, `profiles/` — lihat ringkasan Android di atas.
+  `confusion_atlas.py`, `profiles/` — see the Android summary above.
 - `test_android_adapter.py` (21), `test_android_flow.py` (14),
   `test_android_live.py` (3), `test_frame_flow.py` (8),
   `test_scrcpy_stream.py` (10), `test_skeleton_habit_navigator.py` (17),
   `test_attention.py` (4).
 
-## BrowserAdapter: yang terbukti test (Chromium headless nyata, fixture loopback)
+## BrowserAdapter: what the tests prove (real headless Chromium, loopback fixture)
 
-Efek diverifikasi dari sisi server fixture (halaman yang diminta, event
-klik/input yang dilaporkan halaman), bukan dari klaim adapter. Setiap test
-memeriksa proses Chromium dan profil sementara sudah hilang setelah close.
+Effects are verified from the fixture server side (pages requested, click/
+input events reported by the page), not from the adapter's claims. Every test
+checks that the Chromium process and temporary profile are gone after close.
 
-| Skenario (varian fixture) | Hasil |
+| Scenario (fixture variant) | Result |
 |---|---|
-| Alur 7 langkah blank → home → form_empty → form_filled → loading → review → done | `goal`; server melihat home, form, loading, review, done; klik start/next/confirm; satu input 12 karakter |
-| Popup DOM `role=dialog` saat masuk form (`popup`) | interrupt `popup_notice` → klik `#notice-close` → `goal` |
-| `alert()` saat review dimuat (`jsalert`) | state `js_dialog` → `Page.handleJavaScriptDialog` → `goal` |
-| Field password / kartu `cc-number` / penanda CAPTCHA | `sensitive` (`login_required` / `payment_required` / `captcha_required`), `available_actions=()`, confirm/login tidak pernah diklik |
-| Field password di iframe same-origin (`iframe_login`), di open shadow root (`shadow_login`), password kustom `type=text` + `-webkit-text-security` (`textsec_login`) | `sensitive` `login_required`, confirm tidak pernah diklik (sebelum review tahap 4: ketiganya lolos sampai `goal`) |
-| iframe `sandbox` (origin buram) berisi field password (`xframe`) | `unknown_state`, facts.error `opaque_frame`, confirm tidak diklik (frame yang isinya tidak bisa diperiksa tidak pernah dianggap aman) |
-| Teks rahasia di `contenteditable` / `role=textbox` (`editable`) | tidak muncul di facts; elemennya dilaporkan dengan `type` saja |
-| Halaman mencoba fetch/img/iframe/WebSocket ke port loopback lain (`probe`, kanari dengan kontrol positif) | 0 koneksi ke kanari (LNA) |
-| Tombol hilang / dua elemen `#next` / lapisan transparan menutupi tombol | `act_failed` `element_missing` / `element_ambiguous` / `element_covered`, tanpa klik |
-| Halaman cocok dua state_rule (`ambistate`) | `unknown_state`, facts.error `ambiguous` |
-| Isi halaman berganti antara observe dan act (`race`) | act ditolak tanpa efek, tidak ada event input |
-| Popup muncul antara observe dan act (`popup_late`) | ditolak `state_changed` (sekarang `popup_notice`); dengan rule_state `popup_notice` pun aksi ke elemen di luar dialog ditolak `dialog_blocks` |
-| Dialog JS terbuka lalu klik DOM diminta | ditolak tanpa klik; tutup dialog hanya dengan rule_state `js_dialog` |
-| Server tidak membalas navigasi (`hang`) | `unknown_state`, facts.error `navigating`, < 6 s |
-| Skrip halaman berputar terus (`busy`) | `unknown_state`, facts.error `timeout`; close() < 5 s |
-| Koneksi diputus server (`navfail`) / pindah ke origin luar (`offsite`) | `unknown_state` (`navigation_error`), tidak ada request ke luar |
-| Aksi di luar allowlist / nama asing | ditolak, jumlah panggilan CDP tidak bertambah |
-| URL navigasi di luar allowlist, `javascript:`, `file:`, `data:`, kredensial di URL, port lain, `chrome://` | ditolak saat konstruksi, Chromium tidak dijalankan |
-| Konfigurasi tidak aman (origin non-loopback, remote tanpa sandbox, kunci asing, kind asing, teks multi-baris, dialog `accept: true` tanpa `message_contains`) | `ValueError` |
-| `type` ke field yang namanya sensitif (`#email`) | ditolak `sensitive_field`, tanpa input |
-| facts setelah mengetik | tanpa nilai input; URL tanpa query |
-| Kontrak | seq +1 per observe (termasuk gagal/sesudah close), captured_at tidak mundur dan di dalam jendela panggilan, sent_at di jendela act, observe sesudah act = bukti kausal |
-| Grup proses Chromium dibunuh dari luar / `Page.crash` | `unknown` (`browser_exited`/`connection` / `target_crashed`), act ditolak, kernel eskalasi |
-| close() dua kali, dari thread lain saat observe macet (timeout adapter 5 s) | thread kembali < 4 s, proses + profil hilang |
-| Chromium tidak ada / langsung keluar | `BrowserStartError`, direktori sementara dibersihkan |
-| Proses Chromium | tidak ada socket TCP LISTEN (kontrol positif untuk detektornya), `--remote-debugging-pipe`, tidak ada `DevToolsActivePort` |
-| Daemon root | semua proses Chromium ber-uid `DEFAULT_BROWSER_UID` (61001), tanpa `--no-sandbox`, renderer di pid namespace sandbox dengan filter seccomp-bpf tambahan; uid 0 / 65534 / pemilik biner Chromium ditolak |
-| Unduhan | tidak ada berkas tertulis di profil; kontrol positif: setelah `allow`, berkas yang sama terdeteksi (perilaku default build ini MENYIMPAN ke `home/Downloads`) |
-| Proses induk adapter di-SIGKILL (tanpa close) | Chromium keluar sendiri < 5 s (pipa EOF); `sweep_stale_profiles()` tidak menyentuh profil yang pemiliknya hidup, menghapus yang yatim |
+| 7-step flow blank → home → form_empty → form_filled → loading → review → done | `goal`; the server sees home, form, loading, review, done; clicks start/next/confirm; one 12-character input |
+| DOM popup `role=dialog` on entering the form (`popup`) | interrupt `popup_notice` → click `#notice-close` → `goal` |
+| `alert()` when review loads (`jsalert`) | state `js_dialog` → `Page.handleJavaScriptDialog` → `goal` |
+| Password field / `cc-number` card / CAPTCHA marker | `sensitive` (`login_required` / `payment_required` / `captcha_required`), `available_actions=()`, confirm/login never clicked |
+| Password field in a same-origin iframe (`iframe_login`), in an open shadow root (`shadow_login`), custom `type=text` password + `-webkit-text-security` (`textsec_login`) | `sensitive` `login_required`, confirm never clicked (before the stage-4 review: all three slipped through to `goal`) |
+| `sandbox` iframe (opaque origin) containing a password field (`xframe`) | `unknown_state`, facts.error `opaque_frame`, confirm not clicked (a frame whose contents cannot be inspected is never assumed safe) |
+| Secret text in `contenteditable` / `role=textbox` (`editable`) | does not appear in facts; the element is reported with `type` only |
+| Page tries fetch/img/iframe/WebSocket to another loopback port (`probe`, canary with a positive control) | 0 connections to the canary (LNA) |
+| Missing button / two `#next` elements / transparent layer covering the button | `act_failed` `element_missing` / `element_ambiguous` / `element_covered`, no click |
+| Page matches two state_rules (`ambistate`) | `unknown_state`, facts.error `ambiguous` |
+| Page content changes between observe and act (`race`) | act rejected with no effect, no input event |
+| Popup appears between observe and act (`popup_late`) | rejected `state_changed` (now `popup_notice`); even with rule_state `popup_notice`, actions on elements outside the dialog are rejected `dialog_blocks` |
+| JS dialog open, then a DOM click is requested | rejected without a click; the dialog closes only with rule_state `js_dialog` |
+| Server does not answer navigation (`hang`) | `unknown_state`, facts.error `navigating`, < 6 s |
+| Page script spins forever (`busy`) | `unknown_state`, facts.error `timeout`; close() < 5 s |
+| Connection dropped by the server (`navfail`) / moves to an external origin (`offsite`) | `unknown_state` (`navigation_error`), no external request |
+| Action outside the allowlist / foreign name | rejected, CDP call count does not increase |
+| Navigation URL outside the allowlist, `javascript:`, `file:`, `data:`, credentials in the URL, another port, `chrome://` | rejected at construction, Chromium never starts |
+| Unsafe configuration (non-loopback origin, remote without sandbox, foreign key, foreign kind, multi-line text, dialog `accept: true` without `message_contains`) | `ValueError` |
+| `type` into a sensitively named field (`#email`) | rejected `sensitive_field`, no input |
+| facts after typing | no input value; URL without query |
+| Contract | seq +1 per observe (including failures/after close), captured_at never goes backwards and stays within the call window, sent_at within the act window, observe after act = causal evidence |
+| Chromium process group killed from outside / `Page.crash` | `unknown` (`browser_exited`/`connection` / `target_crashed`), act rejected, kernel escalates |
+| close() twice, from another thread while observe is stuck (adapter timeout 5 s) | thread returns < 4 s, process + profile gone |
+| Chromium missing / exits immediately | `BrowserStartError`, temporary directory cleaned up |
+| Chromium process | no TCP LISTEN socket (with a positive control for the detector), `--remote-debugging-pipe`, no `DevToolsActivePort` |
+| Root daemon | all Chromium processes run as uid `DEFAULT_BROWSER_UID` (61001), without `--no-sandbox`, renderer in a sandbox pid namespace with an extra seccomp-bpf filter; uid 0 / 65534 / the Chromium binary owner are rejected |
+| Downloads | no file written into the profile; positive control: after `allow`, the same file is detected (this build's default behavior SAVES to `home/Downloads`) |
+| Adapter parent process SIGKILLed (no close) | Chromium exits on its own < 5 s (pipe EOF); `sweep_stale_profiles()` does not touch profiles whose owner is alive, deletes orphans |
 
-Lewat daemon (`test_daemon.TestBrowserDaemon`): `cli.py run --browser` → goal
-dengan event `adapter_started`, target `browser:fixture_web:127.0.0.1:<port>`;
-varian login → eskalasi `sensitive`, target ditahan (409) sampai resolve,
-confirm tidak pernah diklik; 15 spesifikasi tidak valid (kunci asing,
-state_rules/actions dari klien, profil tak dikenal, `localhost`, non-loopback,
-https, tanpa port, query, kredensial, path di luar profil, timeout_s > 1,5)
-→ 400 tanpa lease dan tanpa proses Chromium. `test_daemon.TestRestart`: daemon
-di-SIGKILL saat run browser berjalan → Chromium keluar sendiri, restart menyapu
-profil yatim (event `browser_profiles_swept`) dan menandai run aborted.
-`TestShutdownAdapterBerat`: shutdown menutup adapter yang thread run-nya masih
-di `start()` (sebelumnya Chromium bisa hidup lebih lama dari daemon).
+Via the daemon (`test_daemon.TestBrowserDaemon`): `cli.py run --browser` → goal
+with an `adapter_started` event, target `browser:fixture_web:127.0.0.1:<port>`;
+login variant → `sensitive` escalation, target held (409) until resolve,
+confirm never clicked; 15 invalid specs (foreign key, state_rules/actions from
+the client, unknown profile, `localhost`, non-loopback, https, no port, query,
+credentials, path outside the profile, timeout_s > 1.5) → 400 with no lease
+and no Chromium process. `test_daemon.TestRestart`: daemon SIGKILLed while a
+browser run is in progress → Chromium exits on its own, restart sweeps orphan
+profiles (`browser_profiles_swept` event) and marks the run aborted.
+`TestShutdownAdapterBerat`: shutdown closes an adapter whose run thread is
+still in `start()` (previously Chromium could outlive the daemon).
 
-### Flag Chromium (alasan masing-masing)
+### Chromium flags (reason for each)
 
-| Flag | Alasan |
+| Flag | Reason |
 |---|---|
-| `--headless=new`, `--user-data-dir=<tmp>/data/profile`, `--disk-cache-dir=<tmp>/data/cache` | headless, profil baru terisolasi per adapter |
-| `--remote-debugging-pipe` | DevTools TANPA port TCP: fd 3/4 = satu ujung socketpair Unix milik adapter (dipetakan oleh trampolin Python `-I -S` setelah fork/exec, tanpa `preexec_fn`). Proses lain dan halaman tidak punya jalur ke DevTools; induk mati → EOF → Chromium keluar |
-| (tanpa `--no-sandbox`) | daemon root menjalankan Chromium sebagai uid khusus tak berakun (`DEFAULT_BROWSER_UID` = 61001, `Popen(user=, group=, extra_groups=[])`), sehingga sandbox namespace + seccomp-bpf aktif. BUKAN `nobody`: di sebagian lingkungan biner Chromium milik nobody. `--no-sandbox` hanya bila diminta eksplisit (`no_sandbox=True`) dan tidak boleh digabung `allow_remote`. Bila sandbox tidak bisa jalan, start GAGAL (tidak jatuh diam-diam ke `--no-sandbox`) |
-| `--hatch-webgl-allowed-domains-file/-sha256` | build Muse Browser ini menolak start tanpa kebijakan domain WebGL; adapter memberi daftar KOSONG (WebGL ditolak di semua domain) |
-| `--ip-address-space-overrides=<host:port>=public` | build ini menerapkan Local Network Access pada navigasi top-level sehingga loopback ditolak (`ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`), bahkan dari about:blank; menonaktifkan fitur LNA tidak berpengaruh. Hanya host:port origin allowlist yang ditandai; port loopback lain tetap dilindungi LNA |
-| `--proxy-server=http://127.0.0.1:9` | lapisan kedua: semua trafik non-loopback ke port mati (loopback otomatis di-bypass) |
-| `--disable-extensions --disable-component-update --disable-background-networking --disable-sync --disable-default-apps --no-first-run --no-default-browser-check --disable-crash-reporter --disable-breakpad` | tanpa trafik latar/ekstensi/laporan crash |
-| `--password-store=basic` | jangan menyentuh keyring OS |
-| `--window-size=1280,800` | viewport deterministik untuk cek elemen tertutup |
+| `--headless=new`, `--user-data-dir=<tmp>/data/profile`, `--disk-cache-dir=<tmp>/data/cache` | headless, fresh isolated profile per adapter |
+| `--remote-debugging-pipe` | DevTools WITHOUT a TCP port: fd 3/4 = one end of a Unix socketpair owned by the adapter (mapped by a Python `-I -S` trampoline after fork/exec, without `preexec_fn`). Other processes and the page have no path to DevTools; parent dies → EOF → Chromium exits |
+| (no `--no-sandbox`) | the root daemon runs Chromium as a dedicated account-less uid (`DEFAULT_BROWSER_UID` = 61001, `Popen(user=, group=, extra_groups=[])`), so the namespace sandbox + seccomp-bpf are active. NOT `nobody`: in some environments the Chromium binary is owned by nobody. `--no-sandbox` only when explicitly requested (`no_sandbox=True`) and never combined with `allow_remote`. If the sandbox cannot run, start FAILS (it does not silently fall back to `--no-sandbox`) |
+| `--hatch-webgl-allowed-domains-file/-sha256` | this Muse Browser build refuses to start without a WebGL domain policy; the adapter supplies an EMPTY list (WebGL denied on every domain) |
+| `--ip-address-space-overrides=<host:port>=public` | this build applies Local Network Access to top-level navigation so loopback is rejected (`ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`), even from about:blank; disabling the LNA feature has no effect. Only the allowlisted origin's host:port is marked; other loopback ports stay LNA-protected |
+| `--proxy-server=http://127.0.0.1:9` | second layer: all non-loopback traffic goes to a dead port (loopback is auto-bypassed) |
+| `--disable-extensions --disable-component-update --disable-background-networking --disable-sync --disable-default-apps --no-first-run --no-default-browser-check --disable-crash-reporter --disable-breakpad` | no background traffic/extensions/crash reports |
+| `--password-store=basic` | do not touch the OS keyring |
+| `--window-size=1280,800` | deterministic viewport for covered-element checks |
 
-Env proses Chromium minimal (PATH, LANG, HOME/XDG/TMPDIR di direktori
-sementara); env daemon tidak diwariskan. Kebijakan `/etc/.../policies`
-sistem tidak diubah. Direktori sementara: luar milik daemon (0711, berisi
-`owner.json`, `chrome.log`, kebijakan WebGL), `data/` milik uid browser (0700).
-Unduhan ditolak lewat `Browser.setDownloadBehavior` (gagal = start gagal).
+The Chromium process env is minimal (PATH, LANG, HOME/XDG/TMPDIR in the
+temporary directory); the daemon env is not inherited. System
+`/etc/.../policies` are not modified. Temporary directory: the outer part is
+daemon-owned (0711, contains `owner.json`, `chrome.log`, the WebGL policy),
+`data/` is owned by the browser uid (0700). Downloads are denied via
+`Browser.setDownloadBehavior` (failure = start failure).
 
 ### supervisor.py (Muse)
 
     python3 supervisor.py --socket S run browser-job.json --browser http://127.0.0.1:<n>/ --decide-stdin
-    # stdout JSON-lines: run_started, summary, decision_request {escalation: paket}
-    # stdin  satu baris: {"escalation_id": "esc-…", "decision": "abort"|"handled", "note": "…"}
-    # stdout: resolved | decision_rejected (eskalasi tetap terbuka)
+    # stdout JSON-lines: run_started, summary, decision_request {escalation: packet}
+    # stdin  one line: {"escalation_id": "esc-…", "decision": "abort"|"handled", "note": "…"}
+    # stdout: resolved | decision_rejected (escalation stays open)
     python3 supervisor.py --socket S pending | show ESC_ID
     python3 supervisor.py --socket S decide ESC_ID --decision abort --note "…" [--expect-code sensitive]
-    python3 supervisor.py --socket S decide --decision-file keputusan.json
+    python3 supervisor.py --socket S decide --decision-file decision.json
 
-Cara Muse memakainya: mulai run lewat `run` (atau `follow RUN_ID` untuk run
-yang sudah ada); supervisor berhenti sendiri saat goal (exit 0) atau eskalasi
-(exit 3, paket di `summary.escalation`). Muse membaca paket (kode, state,
-alasan, observasi terakhir tersaring, transisi, aksi terakhir), memutuskan,
-lalu mengirim keputusan eksplisit lewat stdin / file / `decide`. Keputusan
-wajib menyebut `escalation_id` yang persis; `handled` wajib note; keputusan
-untuk eskalasi lain / yang sudah di-resolve / berkode lain (`--expect-code`)
-ditolak (exit 7 atau `decision_rejected`). Supervisor tidak pernah me-resolve
-sendiri, tidak me-retry, dan tidak memulai run baru — itu keputusan Muse.
-File keputusan wajib file biasa milik uid ini, bukan symlink, tidak bisa
-ditulis grup/lainnya, ≤ 4 KiB. Untuk state sensitif, keputusan tetap milik
-pengguna; supervisor tidak pernah memasukkan kredensial.
+How Muse uses it: start a run via `run` (or `follow RUN_ID` for an existing
+run); the supervisor stops on its own at goal (exit 0) or escalation (exit 3,
+packet in `summary.escalation`). Muse reads the packet (code, state, reason,
+filtered last observation, transitions, last action), decides, then sends an
+explicit decision via stdin / file / `decide`. A decision must name the exact
+`escalation_id`; `handled` requires a note; decisions for another escalation /
+one already resolved / a different code (`--expect-code`) are rejected (exit 7
+or `decision_rejected`). The supervisor never resolves on its own, never
+retries, and never starts a new run — that is Muse's decision. The decision
+file must be a regular file owned by this uid, not a symlink, not group/other
+writable, ≤ 4 KiB. For sensitive states, the decision still belongs to the
+user; the supervisor never enters credentials.
 
-Terbukti di `test_supervisor.py`: ringkasan goal (event run_started…
-run_finished, JSON-able), eskalasi sensitif tetap terbuka setelah follow +
-pending dan target ditahan, tidak ada `escalation_resolved` di log tanpa
-keputusan; parse keputusan ketat (9 bentuk salah); abort/handled eksplisit;
-kode tidak cocok ditolak tanpa resolve; EOF stdin / id salah / file 0666 /
-symlink / file tidak muncul → tidak resolve; loop subprocess nyata (paket →
-jawaban stdin → resolved, exit 5); follow tenggat habis → `timeout`; loop
-browser nyata: varian login → paket `login_required` → abort eksplisit.
+Proven in `test_supervisor.py`: goal summary (run_started…run_finished events,
+JSON-able), a sensitive escalation stays open after follow + pending with the
+target held, no `escalation_resolved` in the log without a decision; strict
+decision parsing (9 malformed forms); explicit abort/handled; a mismatched
+code is rejected without resolving; stdin EOF / wrong id / 0666 file / symlink
+/ missing file → no resolve; a real subprocess loop (packet → stdin answer →
+resolved, exit 5); follow deadline exhausted → `timeout`; a real browser loop:
+login variant → `login_required` packet → explicit abort.
 
-## Daemon: yang terbukti test
+## Daemon: what the tests prove
 
-| Perilaku | Bukti (test_daemon.py) |
+| Behavior | Evidence (test_daemon.py) |
 |---|---|
-| Socket 0600, dir induk 0700, log 0600; dir induk yang bisa ditulis orang lain ditolak | `TestSocket` |
-| Socket basi diganti, file bukan-socket tidak ditimpa, daemon kedua (socket/state dir sama) ditolak | `TestSocket` |
-| Playbook di luar playbook-root / bukan .json / capabilities tidak cocok / adapter tak dikenal / kunci asing / JSON duplikat kunci / body > 64 KiB → 400/413, tanpa lease tertinggal | `TestValidasi` |
-| Event kernel live: `run_started` → `kernel` (mulai…selesai) → `run_finished`, semua dengan run_id + sha256 playbook | `TestRun` |
-| Long-poll kembali saat event datang (bukan setelah wait penuh); kosong setelah wait; kursor bertahap tanpa lompatan; kursor di depan head; ring terpotong → `truncated` | `TestEvents` |
-| JSONL seq 1..N tanpa lubang, isi sama dengan /events | `TestEvents` |
-| Satu run aktif per target (409), target lain paralel, flock menolak daemon kedua yang berbagi lease-dir | `TestLease` |
-| Target dari run yang eskalasi ditahan sampai resolve | `TestLease`, `TestRestart` |
-| Stop: run berhenti < 1 s, status `stopped`, lease lepas; stop run selesai → 409 | `TestStop` |
-| Shutdown: run aktif dihentikan dan dicatat, socket dihapus, `daemon_stopped` terakhir | `TestStop` |
-| Resolve abort/ditangani, dua kali → 409, body salah → 400 | `TestEskalasi` |
-| SIGKILL saat run berjalan → restart: run `aborted/daemon_restart`, eskalasi dibuka, target ditahan, TIDAK ada event kernel baru untuk run itu, seq berlanjut, log lama tetap prefiks (append-only), baris terpotong dilewati + dicatat | `TestRestart` |
-| SIGTERM → exit 0, socket hilang, restart tanpa abort | `TestRestart` |
-| Adapter HTTP fixture dan CLI fixture nyata lewat daemon → goal; login_required → sensitif, submit tak terkirim | `TestAdapterNyata` |
-| cli.py subprocess: alur lengkap, kode keluar 0/1/2/3 | `TestCliTool` |
+| Socket 0600, parent dir 0700, log 0600; a world-writable parent dir is rejected | `TestSocket` |
+| Stale socket replaced, non-socket file not overwritten, a second daemon (same socket/state dir) rejected | `TestSocket` |
+| Playbook outside the playbook-root / not .json / mismatched capabilities / unknown adapter / foreign key / duplicate JSON keys / body > 64 KiB → 400/413, no lease left behind | `TestValidasi` |
+| Live kernel events: `run_started` → `kernel` (start…finish) → `run_finished`, all with run_id + playbook sha256 | `TestRun` |
+| Long-poll returns when an event arrives (not after the full wait); empty after the wait; incremental cursor without gaps; cursor ahead of head; truncated ring → `truncated` | `TestEvents` |
+| JSONL seq 1..N with no holes, contents identical to /events | `TestEvents` |
+| One active run per target (409), other targets in parallel, flock rejects a second daemon sharing the lease-dir | `TestLease` |
+| A target from an escalated run is held until resolve | `TestLease`, `TestRestart` |
+| Stop: run stops < 1 s, status `stopped`, lease released; stopping a finished run → 409 | `TestStop` |
+| Shutdown: active run stopped and recorded, socket removed, `daemon_stopped` last | `TestStop` |
+| Resolve abort/handled, twice → 409, malformed body → 400 | `TestEskalasi` |
+| SIGKILL while a run is in progress → restart: run `aborted/daemon_restart`, escalation opened, target held, NO new kernel events for that run, seq continues, old log stays a prefix (append-only), truncated lines skipped + recorded | `TestRestart` |
+| SIGTERM → exit 0, socket gone, restart without abort | `TestRestart` |
+| Real HTTP fixture and CLI fixture adapters via the daemon → goal; login_required → sensitive, submit never sent | `TestAdapterNyata` |
+| cli.py subprocess: full flow, exit codes 0/1/2/3 | `TestCliTool` |
 
-## CliJsonAdapter: yang terbukti test (subprocess nyata)
+## CliJsonAdapter: what the tests prove (real subprocesses)
 
-| Skenario | Hasil |
+| Scenario | Result |
 |---|---|
-| Jalur mulus (playbook http-job dipakai ulang) | `goal`, 3 aksi diterapkan, tiap aksi membawa `--if-state` |
-| argv string shell / relatif / bukan executable / NUL / nama aksi aneh | ditolak saat konstruksi |
-| Aksi di luar allowlist, rule_state berisi karakter aneh | ditolak **tanpa spawn proses** |
-| Prasyarat gagal (exit 3) | `ok=False` "ditolak tanpa efek", state tidak berubah |
-| Status hang 20 s, timeout 0,3 s | `unknown(timeout)` < 1 s; run → `unknown_state` (bukan `wedged`) |
-| Cucu proses memegang pipa | seluruh grup dibunuh, cucu terverifikasi mati |
-| Aksi hang | `ok=False` "efek tidak diketahui" < 1 s |
-| Exit ≠ 0, JSON rusak, output 500 KB, file state hilang | `unknown` dengan kode `exit_status`/`bad_json`/`too_large` |
-| confidence 0,5 / snapshot basi 5 s | `low_confidence` / `stale`, tanpa aksi |
-| login_required | `sensitive`, `submit` tak pernah dijalankan |
-| Aksi tanpa efek | `no_transition` setelah 1 retry |
-| seq status mundur (lingkungan di-reset) | satu `server_seq_regressed`, lalu pulih |
-| Env daemon berisi variabel rahasia | tidak terlihat oleh proses anak (env minimal + eksplisit) |
-| facts `session_token`/`password`, stderr | disaring / stderr tidak pernah masuk detail |
-| `close()` saat perintah berjalan; macet > batas kernel | proses dibunuh < 1 s; `wedged` lalu pulih setelah close |
+| Smooth path (http-job playbook reused) | `goal`, 3 actions applied, every action carries `--if-state` |
+| Shell-string argv / relative / not executable / NUL / weird action name | rejected at construction |
+| Action outside the allowlist, rule_state with weird characters | rejected **without spawning a process** |
+| Prerequisite fails (exit 3) | `ok=False` "rejected with no effect", state unchanged |
+| Status hangs 20 s, timeout 0.3 s | `unknown(timeout)` < 1 s; run → `unknown_state` (not `wedged`) |
+| Grandchild process holds the pipe | whole group killed, grandchild verified dead |
+| Action hangs | `ok=False` "effect unknown" < 1 s |
+| Exit ≠ 0, malformed JSON, 500 KB output, missing state file | `unknown` with code `exit_status`/`bad_json`/`too_large` |
+| confidence 0.5 / stale 5 s snapshot | `low_confidence` / `stale`, no action |
+| login_required | `sensitive`, `submit` never executed |
+| Action with no effect | `no_transition` after 1 retry |
+| Status seq goes backwards (environment reset) | one `server_seq_regressed`, then recovers |
+| Daemon env contains secret variables | not visible to the child process (minimal + explicit env) |
+| facts `session_token`/`password`, stderr | filtered / stderr never enters the detail |
+| `close()` while a command is running; stuck beyond the kernel limit | process killed < 1 s; `wedged`, then recovers after close |
 
-## Fuzz invarian (test_fuzz.py)
+## Invariant fuzz (test_fuzz.py)
 
-Playbook acak valid (1–5 state rantai, rule tunggu, retry, expect ganda,
-popup interrupt) × lingkungan acak dengan fault (aksi tanpa efek/salah/ke
-state tak dikenal/sensitif, act gagal/exception/sent_at cacat, observasi
-unknown/keyakinan rendah/beku/lag di atas ambang basi/exception/cacat,
-popup acak, tunggu terlalu lambat), FakeClock. Lingkungan sekaligus oracle
-yang memeriksa setiap `act()` saat terjadi. Invarian I1–I10 (docstring
-modul): tidak pernah act atas observasi basi / keyakinan rendah / unknown /
-sensitif / rule_state yang bukan state teramati; aksi selalu anggota rule
-dan allowlist; jumlah aksi ≤ batas; selalu goal/eskalasi dalam deadline;
-goal hanya dengan bukti kausal segar.
+Random valid playbooks (1–5 chained states, wait rules, retries, double
+expect, popup interrupts) × random environments with faults (action with no
+effect/wrong/to an unknown state/sensitive, act failure/exception/defective
+sent_at, unknown/low-confidence/frozen observation/lag above the stale
+threshold/exception/defective, random popups, overly slow waits), FakeClock.
+The environment doubles as an oracle checking every `act()` as it happens.
+Invariants I1–I10 (module docstring): never act on a stale / low-confidence /
+unknown / sensitive observation or a rule_state that is not the observed
+state; actions are always members of the rule and the allowlist; action count
+≤ the limit; always goal/escalation within the deadline; goal only with fresh
+causal evidence.
 
-- Default 5000 kasus (~5 s); `FUZZ_RUNS`, `FUZZ_SEED` bisa diatur, seed
-  kasus gagal dicetak. Saat pengembangan: 3 × 20.000 kasus (seed
-  20261219, 1, 777) → 0 pelanggaran; sebaran hasil ~17 % goal, sisanya
-  tersebar di 18 kode eskalasi.
-- Oracle tidak kosong: kernel mutan yang mengabaikan confidence atau
-  mengabaikan basi tertangkap (I3 / I4). Pembekuan stream sendirian
-  ternyata sudah tertahan kausalitas (`no_post_action_observation`), jadi
-  fault lag > ambang basi ditambahkan agar mutan basi bisa tertangkap.
+- Default 5000 cases (~5 s); `FUZZ_RUNS`, `FUZZ_SEED` are configurable, the
+  failing case's seed is printed. During development: 3 × 20,000 cases (seeds
+  20261219, 1, 777) → 0 violations; outcome spread ~17% goal, the rest spread
+  across 18 escalation codes.
+- The oracle is not empty: mutant kernels that ignore confidence or ignore
+  staleness are caught (I3 / I4). Stream freezing alone turned out to already
+  be held back by causality (`no_post_action_observation`), so a lag >
+  stale-threshold fault was added so the stale mutant can be caught.
 
-## Angka benchmark (ringkas; lengkap di BENCHMARK.md)
+## Benchmark numbers (summary; full details in BENCHMARK.md)
 
-Mesin pengembangan (4 vCPU AMD EPYC, Python 3.12.3), 19 Des 2026, fixture lokal saja:
+Development machine (4 vCPU AMD EPYC, Python 3.12.3), 19 Dec 2026, local fixtures only:
 
-| Metrik | p50 | p95 | p99 |
+| Metric | p50 | p95 | p99 |
 |---|---|---|---|
-| Overhead kernel per langkah (act→act, transisi instan) | 0,17 ms | 0,30 ms | 0,52 ms |
-| Keputusan captured_at → act: sim / HTTP / CLI | 0,09 / 0,28 / 52 ms | 0,17 / 0,35 / 54 ms | 0,28 / 0,42 / 56 ms |
-| Transisi aksi terkonfirmasi → state baru teramati: HTTP / CLI | 0,89 / 52 ms | 1,03 / 54 ms | 1,12 / 56 ms |
-| Eskalasi: observasi sensitif → event diterima klien long-poll | 1,8 ms | 2,4 ms | 3,0 ms |
-| RTT GET /status (Unix socket) | 0,53 ms | 0,76 ms | 1,18 ms |
-| Append event JSONL tanpa / dengan fsync (overlayfs) | 0,014 / 20 ms | 0,019 / 24 ms | 0,031 / 26 ms |
-| Perception: sidik ROI 300×80 dari 1080p / classify 160×120 | 1,3 / 2,5 ms | 1,4 / 2,9 ms | 1,6 / 3,0 ms |
+| Kernel overhead per step (act→act, instant transition) | 0.17 ms | 0.30 ms | 0.52 ms |
+| captured_at → act decision: sim / HTTP / CLI | 0.09 / 0.28 / 52 ms | 0.17 / 0.35 / 54 ms | 0.28 / 0.42 / 56 ms |
+| Confirmed action transition → new state observed: HTTP / CLI | 0.89 / 52 ms | 1.03 / 54 ms | 1.12 / 56 ms |
+| Escalation: sensitive observation → event received by the long-poll client | 1.8 ms | 2.4 ms | 3.0 ms |
+| GET /status RTT (Unix socket) | 0.53 ms | 0.76 ms | 1.18 ms |
+| JSONL event append without / with fsync (overlayfs) | 0.014 / 20 ms | 0.019 / 24 ms | 0.031 / 26 ms |
+| Perception: 300×80 ROI fingerprint from 1080p / classify 160×120 | 1.3 / 2.5 ms | 1.4 / 2.9 ms | 1.6 / 3.0 ms |
 
-BrowserAdapter (`python3 bench_browser.py`, mesin yang sama, 19 Des 2026,
-Chromium headless lokal + fixture_web loopback — BUKAN situs nyata):
+BrowserAdapter (`python3 bench_browser.py`, same machine, 19 Dec 2026,
+local headless Chromium + loopback fixture_web — NOT a real site):
 
-| Metrik | n | p50 | p95 | maks |
+| Metric | n | p50 | p95 | max |
 |---|---|---|---|---|
-| Start Chromium + sambung CDP (pipa, uid 61001, sandbox) | 11 | 528 ms | 561 ms | 561 ms |
-| `observe()` steady state (snapshot DOM + klasifikasi) | 300 | 2,45 ms | 2,79 ms | 5,3 ms |
-| act `type` → state baru teramati | 10 | 10,1 ms | 50,9 ms | 50,9 ms |
-| Run penuh browser-job, 7 langkah (termasuk loading fixture 0,3 s) | 5 | 777 ms | 787 ms | 787 ms |
+| Start Chromium + connect CDP (pipe, uid 61001, sandbox) | 11 | 528 ms | 561 ms | 561 ms |
+| `observe()` steady state (DOM snapshot + classification) | 300 | 2.45 ms | 2.79 ms | 5.3 ms |
+| act `type` → new state observed | 10 | 10.1 ms | 50.9 ms | 50.9 ms |
+| Full browser-job run, 7 steps (including the fixture's 0.3 s loading) | 5 | 777 ms | 787 ms | 787 ms |
 
-Observe pertama setelah navigasi lebih mahal (~50–100 ms: isolated world
-baru + kompilasi skrip snapshot). Diukur saat review: pipa vs port TCP tidak
-berbeda (~0,38 s keduanya, root); sandbox menambah ~40 ms. Uid non-root tanpa
-salinan cache fontconfig menambah ~1,4 s per start (cache sistem 0660 root
-tidak terbaca, jadi dibangun ulang) — karena itu cache sistem disalin ke
-direktori cache milik run. Observe sedikit lebih mahal dari sebelum review
-(+~0,5 ms) karena penelusuran shadow root/iframe untuk sinyal sensitif.
+The first observe after navigation is more expensive (~50–100 ms: new
+isolated world + snapshot script compilation). Measured during review: pipe
+vs TCP port makes no difference (~0.38 s both, root); the sandbox adds ~40 ms.
+A non-root uid without a copy of the fontconfig cache adds ~1.4 s per start
+(the 0660 root system cache is unreadable, so it is rebuilt) — which is why
+the system cache is copied into the run's cache directory. Observe is
+slightly more expensive than before the review (+~0.5 ms) because of the
+shadow root/iframe traversal for sensitive signals.
 
-Maks terukur overhead kernel 32 ms (ekor penjadwal/GC; terlihat di
-BENCHMARK.md). CLI didominasi spawn interpreter Python (~50 ms per
-perintah). `--fsync` menambah ~20 ms per event di filesystem ini, sehingga
-memperlambat loop kernel secara nyata — default mati.
+Measured max kernel overhead 32 ms (scheduler/GC tail; visible in
+BENCHMARK.md). The CLI is dominated by Python interpreter spawn (~50 ms per
+command). `--fsync` adds ~20 ms per event on this filesystem, noticeably
+slowing the kernel loop — off by default.
 
-## Yang ditegakkan kernel (tahap 1, masing-masing punya test)
+## What the kernel enforces (stage 1, each with a test)
 
-| Perilaku | Kode eskalasi |
+| Behavior | Escalation code |
 |---|---|
-| Observasi basi (di awal, saat verifikasi, dan sebelum kirim aksi) | `stale` |
-| Kausalitas: bukti transisi wajib `captured_at >= sent_at` | `no_post_action_observation`, `race_before_act` |
-| State tak dikenal / keyakinan rendah (opsional `unknown_grace_s`) | `unknown_state`, `low_confidence` |
-| State sensitif (playbook + bawaan), berapa pun confidence-nya | `sensitive` |
-| State dikenal tapi tidak di `expect` | `unexpected_state` |
-| observe/act macet (thread, waktu nyata) → executor terkunci sampai pulih | `wedged` |
-| Exception adapter / `ok=False` / ActResult cacat | `observe_error`, `act_error`, `act_failed`, `bad_act_result` |
-| Observasi cacat: tipe, masa depan, seq/captured_at mundur | `bad_observation` |
-| Retry hanya `retry_safe`, hanya bila terbukti tidak berubah | `no_transition` |
-| Rule tunggu, deadline, `max_steps`, `max_visits`, interrupt bersarang | `wait_exceeded`, `deadline`, `max_steps`, `max_visits`, `interrupt_depth` |
+| Stale observation (at start, during verification, and before sending an action) | `stale` |
+| Causality: transition evidence must have `captured_at >= sent_at` | `no_post_action_observation`, `race_before_act` |
+| Unknown state / low confidence (optional `unknown_grace_s`) | `unknown_state`, `low_confidence` |
+| Sensitive state (playbook + built-in), whatever its confidence | `sensitive` |
+| Known state but not in `expect` | `unexpected_state` |
+| observe/act stuck (thread, real time) → executor locked until it recovers | `wedged` |
+| Adapter exception / `ok=False` / defective ActResult | `observe_error`, `act_error`, `act_failed`, `bad_act_result` |
+| Defective observation: type, future, seq/captured_at going backwards | `bad_observation` |
+| Retry only `retry_safe`, only when proven unchanged | `no_transition` |
+| Wait rules, deadline, `max_steps`, `max_visits`, nested interrupts | `wait_exceeded`, `deadline`, `max_steps`, `max_visits`, `interrupt_depth` |
 
-## HttpJsonAdapter: perilaku yang terbukti test (subprocess nyata)
+## HttpJsonAdapter: behavior proven by tests (real subprocesses)
 
-| Skenario (fault fixture) | Hasil |
+| Scenario (fixture fault) | Result |
 |---|---|
-| Jalur mulus | `goal`; server menerima 3 aksi berurutan, masing-masing dengan `if_state` |
-| `loading` transien 0,3 s / 0 s (terlewat di antara polling) | `goal` dua-duanya (`expect` home = loading **atau** wizard_details) |
-| Latensi 150 ms | `age_s` dari server dikurangkan: `captured_at <= t_terima - 0,14` |
-| Popup saat masuk wizard | interrupt ditangani (`dismiss_popup`), lalu `goal` |
-| State berubah antara observe dan act | server menolak 409 karena `if_state`; tanpa efek |
-| HTTP 500 terus / 3× dengan `unknown_grace_s=1` | `unknown_state` tanpa aksi / ditoleransi → `goal` |
-| HTTP 500 pada aksi | `act_failed` |
-| Hang `/state`, timeout adapter 0,3 s < kernel 1 s | `unknown_state` (`error=timeout`) dalam < 0,9 s |
-| Hang `/state`, timeout adapter 5 s > kernel 0,3 s | `wedged`; `close()` memutus socket, thread kembali < 1 s, run berikut `pulih` |
-| Hang `/actions` | `act_failed`, teks "efek tidak diketahui" |
-| Server dibunuh / port tanpa pendengar / koneksi diputus | `unknown` `error=connection`; `act` → "tidak terkirim" |
-| Snapshot basi 5 s (umur jujur) | `stale`, tanpa aksi |
-| JSON rusak, payload cacat, confidence 0,5 | `unknown_state` / `low_confidence` |
-| `login_required` muncul | `sensitive`, `available_actions=()`, `submit` tak pernah dikirim |
-| Aksi diterima tanpa efek | `no_transition` setelah 1 retry (`retry_safe`) |
-| Aksi di luar allowlist adapter / nama asing | ditolak **tanpa request jaringan** |
-| facts berisi `session_token`/`password` | diganti `<disaring>` |
-| Kontrak | seq naik tiap panggilan (termasuk gagal), `captured_at` tidak mundur, snapshot lebih tua → `out_of_order`, seq server mundur → `server_seq_regressed` sekali lalu pulih, `close()` idempoten, non-loopback/https/kredensial di URL/header injection ditolak |
+| Smooth path | `goal`; the server receives 3 sequential actions, each with `if_state` |
+| Transient `loading` 0.3 s / 0 s (missed between polls) | `goal` both ways (`expect` home = loading **or** wizard_details) |
+| 150 ms latency | the server's `age_s` is subtracted: `captured_at <= t_received - 0.14` |
+| Popup on entering the wizard | interrupt handled (`dismiss_popup`), then `goal` |
+| State changes between observe and act | server rejects 409 because of `if_state`; no effect |
+| Persistent HTTP 500 / 3× with `unknown_grace_s=1` | `unknown_state` with no action / tolerated → `goal` |
+| HTTP 500 on the action | `act_failed` |
+| `/state` hangs, adapter timeout 0.3 s < kernel 1 s | `unknown_state` (`error=timeout`) in < 0.9 s |
+| `/state` hangs, adapter timeout 5 s > kernel 0.3 s | `wedged`; `close()` cuts the socket, thread returns < 1 s, next run `recovers` |
+| `/actions` hangs | `act_failed`, text "effect unknown" |
+| Server killed / port with no listener / connection dropped | `unknown` `error=connection`; `act` → "not sent" |
+| Stale 5 s snapshot (honest age) | `stale`, no action |
+| Malformed JSON, defective payload, confidence 0.5 | `unknown_state` / `low_confidence` |
+| `login_required` appears | `sensitive`, `available_actions=()`, `submit` never sent |
+| Action accepted with no effect | `no_transition` after 1 retry (`retry_safe`) |
+| Action outside the adapter allowlist / foreign name | rejected **without a network request** |
+| facts containing `session_token`/`password` | replaced with `<filtered>` |
+| Contract | seq increases on every call (including failures), `captured_at` never goes backwards, older snapshot → `out_of_order`, server seq going backwards → `server_seq_regressed` once then recovers, `close()` idempotent, non-loopback/https/credentials in URL/header injection rejected |
 
-Keputusan `captured_at`/`sent_at` (alasan lengkap di docstring
-`http_adapter.py`):
-- `captured_at = t_terima − age_s`. Galat sisa = waktu transit respons ke
-  arah "terlalu segar" (sub-ms di loopback).
-- `sent_at` = saat respons POST diterima (aksi pasti sudah diterapkan),
-  bukan saat byte pertama dikirim. Lebih lambat, tapi aman untuk kausalitas.
-- Bila server mengirim `seq` di `/state` dan di respons aksi, kausalitas
-  dikoreksi persis lewat nomor versi, tidak bergantung jam.
+`captured_at`/`sent_at` decisions (full reasoning in the `http_adapter.py`
+docstring):
+- `captured_at = t_received − age_s`. Residual error = response transit time
+  in the "too fresh" direction (sub-ms on loopback).
+- `sent_at` = when the POST response is received (the action is certainly
+  already applied), not when the first byte is sent. Slower, but safe for causality.
+- If the server sends `seq` in `/state` and in the action response, causality
+  is corrected exactly via the version number, independent of clocks.
 
-Angka `bench_http.py` (mesin pengembangan, loopback, 19 Des 2026): `observe()` p50
-0,63 ms / p95 ~0,9 ms; run http-job penuh (3 aksi, timer fixture 0) p50
-~7 ms. Ini overhead kernel+HTTP terhadap fixture lokal, BUKAN benchmark
-aplikasi/perangkat nyata.
+`bench_http.py` numbers (development machine, loopback, 19 Dec 2026):
+`observe()` p50 0.63 ms / p95 ~0.9 ms; full http-job run (3 actions, fixture
+timer 0) p50 ~7 ms. This is kernel+HTTP overhead against a local fixture, NOT
+a real application/device benchmark.
 
-## Perception: yang terbukti test (frame sintetis 160×120)
+## Perception: what the tests prove (synthetic 160×120 frames)
 
-- Classifier benar pada 3 layar × 15 seed noise ±4 dengan confidence
-  minimum ≥ 0,85 (terukur 0,986). Di luar test: noise ±6/±8/±12 →
-  confidence turun ke 0,8/0,7/0,5 tanpa satu pun salah label (akan jadi
-  `low_confidence` di kernel, bukan salah aksi).
-- Contoh negatif → `unknown` (confidence 0): noise acak, abu-abu rata,
-  layar terbalik, layar tanpa elemen kunci, satu ROI berubah, kecerahan
-  +30, resolusi berubah (tanpa exception).
-- Dua template hampir sama → `unknown` "ambigu"; runner-up dekat →
-  confidence < 0,85.
-- Debouncer: state baru hanya setelah K frame sama; selama transisi
-  melapor `unknown` (bukan state lama); kedip tidak pernah stabil.
-- Dua penyesuaian dari pengukuran: zona mati std (`std_deadband=3`) untuk
-  ROI datar, dan ambang dHash (`hash_threshold=2`) agar sel yang nilainya
-  seri tidak berbalik bit karena noise pembulatan.
+- The classifier is correct on 3 screens × 15 seeds of ±4 noise with minimum
+  confidence ≥ 0.85 (measured 0.986). Outside the tests: ±6/±8/±12 noise →
+  confidence drops to 0.8/0.7/0.5 without a single mislabel (it becomes
+  `low_confidence` in the kernel, not a wrong action).
+- Negative examples → `unknown` (confidence 0): random noise, flat gray,
+  inverted screen, screen without the key element, one ROI changed,
+  brightness +30, changed resolution (without exceptions).
+- Two near-identical templates → `unknown` "ambiguous"; a close runner-up →
+  confidence < 0.85.
+- Debouncer: a new state only after K identical frames; during a transition
+  it reports `unknown` (not the old state); flicker never stabilizes.
+- Two adjustments from measurement: a std dead zone (`std_deadband=3`) for
+  flat ROIs, and a dHash threshold (`hash_threshold=2`) so tied cells do not
+  flip bits because of rounding noise.
 
-## Batas jujur
+## Honest limits
 
-- Kernel: `do` berisi beberapa aksi dikirim tanpa verifikasi di antaranya;
-  batas waktu observe/act memakai waktu nyata; thread macet hanya
-  diisolasi, tidak dibunuh.
-- HTTP: hanya http:// loopback (remote butuh `allow_remote=True`), tanpa
-  TLS/keep-alive/redirect/retry transport. `timeout_s` adapter wajib
-  diatur lebih kecil dari `observe_timeout_s`/`act_timeout_s` playbook; kalau
-  tidak, hasilnya `wedged`, bukan `unknown`. `ActResult` hanya punya
-  `ok` biner: "mungkin sudah diterapkan" dilaporkan sebagai `ok=False` +
-  teks; kernel belum membedakannya. Server yang berbohong soal `age_s`
-  atau `seq` tidak bisa dideteksi. Popup yang muncul tepat di antara
-  observe dan act membuat aksi ditolak 409 → eskalasi `act_failed` (aman,
-  tapi belum ditangani sebagai interrupt).
-- Fixture: satu server sintetis, bukan aplikasi nyata.
-- Perception: Python murni, tersambung ke pipa frame Android; untuk
-  adapter lain belum ada sumber frame. Hanya layar bertata letak tetap
-  dengan frame referensi;
-  tidak ada OCR, template matching bergeser, atau invariansi
-  skala/kecerahan. Biaya terukur di 1080p: parse P6→gray ~380 ms, diff
-  seluruh frame ~170 ms, dHash seluruh frame ~14 ms, sidik ROI 300×80
-  ~1,4 ms. Kerjakan pada ROI; jalur numpy opsional bisa ditambahkan nanti.
-- Daemon (tahap 3): log tidak dirotasi dan dibaca penuh saat restart;
-  default tanpa fsync (tahan crash proses, belum tentu tahan mati
-  listrik), `--fsync` ~20 ms per event. Kontrol akses hanya "uid sama"
-  (SO_PEERCRED, Linux). Tidak ada resume: resolve hanya mencatat keputusan
-  dan melepas target. Identitas target berbasis string
-  (`localhost` ≠ `127.0.0.1`). Preset HTTP menerima base_url loopback apa
-  pun dari klien. Registry adapter tetap di kode (sim, http fixture_job,
-  cli fixture_job). Hook `on_event` sinkron: setiap event kernel menunggu
-  satu append log.
-- CLI adapter: satu proses per observasi (~50 ms dengan interpreter
-  Python) — tidak cocok untuk polling cepat. `captured_at` konservatif
-  (saat spawn).
-- Fuzz: lingkungan sintetis + FakeClock; jalur macet/hang diuji terpisah
-  dengan waktu nyata. Oracle I4 memeriksa observasi terakhir yang
-  dikembalikan adapter (sama dengan dasar keputusan pada kernel sekarang).
-- Browser (tahap 4): yang terbukti HANYA Chromium headless lokal
-  terhadap fixture loopback sintetis. Belum diuji pada situs nyata, login,
-  akun, iframe lintas origin, shadow DOM, SPA berat, unduhan, atau tab/jendela
-  baru (window.open tidak dilacak; hanya target halaman pertama yang
-  dikendalikan). Klik/ketik lewat DOM di isolated world (isTrusted=false,
-  tanpa user activation) demi atomisitas cek+aksi; situs yang menuntut event
-  tepercaya belum didukung. Nama aksesibel adalah pendekatan ARIA, bukan
-  komputasi accessible-name lengkap; accessibility tree CDP belum dipakai.
-  Deteksi sensitif berbasis penanda (field password/autocomplete/teks
-  disamarkan, pola nama field kartu/password/OTP, penanda/teks CAPTCHA, kata
-  kunci pesan dialog) di dokumen, open shadow root, dan iframe same-origin:
-  closed shadow root, canvas, gambar teks, atau halaman yang menyamarkan
-  semua penanda tidak terdeteksi; aksi yang secara semantik membayar/menghapus
-  tanpa field apa pun hanya bisa dicegah lewat playbook. Heuristik nama field
-  bisa terlalu luas (lebih banyak eskalasi, bukan lebih sedikit). Frame
-  terlihat yang tidak bisa dibaca (lintas-origin, sandbox, error) selalu
-  `unknown(opaque_frame)`: sengaja ketat, akan menghalangi situs nyata
-  dengan iframe iklan/embed sampai ada kebijakan per frame.
-- Browser: sandbox aktif dengan uid khusus (61001) — renderer exploit kini
-  terkurung sandbox + uid tanpa berkas, bukan root. Sisa batas: proses
-  browser (bukan renderer) tidak ter-sandbox; semua adapter berbagi uid itu
-  (pelolos sandbox bisa mengganggu/membunuh Chromium run lain dan bisa
-  meninggalkan proses yang tidak menyebut direktori profil — kill() hanya
-  menyapu grup proses + proses yang menyebut direktori); uid dipilih
-  konvensi, bukan dibuat (tidak ada useradd), jadi admin wajib memastikan uid
-  itu tidak dipakai. Sandbox terverifikasi hanya di lingkungan pengembangan (userns di dalam
-  container); host dengan userns dibatasi AppArmor akan gagal start.
-- Browser: `allow_remote` belum berguna: proxy blackhole memblokir semua
-  trafik non-loopback, termasuk origin remote yang diizinkan (sengaja; situs
-  nyata belum didukung).
-- Browser: navigate = cek prasyarat lalu `Page.navigate` (dua langkah, tidak
-  atomik). Selama navigasi lintas-dokumen tertunda Chromium menahan pesan
-  DevTools ke renderer, jadi state dilaporkan `unknown(navigating)`; navigasi
-  yang macet berakhir eskalasi, bukan observasi halaman lama. Aksi yang
-  tertahan dialog JS ditolak sendiri oleh skrip setelah tenggat jam dinding
-  (asumsi: jam dinding tidak melompat mundur). Satu proses Chromium per run
-  (~0,53 s start terukur, ratusan MB RAM); di VM 8 GB ini test dijalankan satu
-  browser sekaligus.
-- Daemon: preset browser menerima port loopback mana pun dari klien (sama
-  dengan preset HTTP); lease per origin. Supervisor belum punya otentikasi
-  selain uid sama, dan belum menyimpan riwayat keputusan selain log daemon.
-- Android: yang terbukti adalah fase A–D di atas pada satu perangkat
-  dan satu profil aplikasi contoh, sesi terawasi. BELUM terbukti:
-  rutinitas harian (daily) tanpa pengawasan, combat/3D, aplikasi lain
-  tanpa profil+atlas sendiri, dan ketahanan berjam-jam. Fast-path habit
-  belum aktif. Atlas/skeleton contoh tidak disertakan.
-- Belum ada adapter desktop atau adapter game khusus; game hanya lewat
-  jalur Android generik + profil. Tidak ada refleks combat/3D.
-- Scheduler daemon belum punya prioritas penuh, backpressure, dan
-  deadline/cancel tiga tingkat; admission control + antrean berbatas
-  masih rencana (lihat ARSITEKTUR.md). Exactly-once efek eksternal
-  tidak dijanjikan; restart tidak auto-resume.
-- Belum ada registry playbook (versi/izin/riwayat kegagalan).
+- Kernel: a `do` containing several actions is sent without verification
+  between them; observe/act time limits use real time; a stuck thread is
+  only isolated, not killed.
+- HTTP: only http:// loopback (remote needs `allow_remote=True`), no
+  TLS/keep-alive/redirect/transport retry. The adapter `timeout_s` must be
+  set smaller than the playbook `observe_timeout_s`/`act_timeout_s`;
+  otherwise the result is `wedged`, not `unknown`. `ActResult` only has a
+  binary `ok`: "may already have been applied" is reported as `ok=False` +
+  text; the kernel does not distinguish it yet. A server lying about `age_s`
+  or `seq` cannot be detected. A popup appearing exactly between observe and
+  act makes the action rejected 409 → `act_failed` escalation (safe, but not
+  yet handled as an interrupt).
+- Fixture: one synthetic server, not a real application.
+- Perception: pure Python, connected to the Android frame pipe; for other
+  adapters there is no frame source yet. Only fixed-layout screens with a
+  reference frame; no OCR, shifting template matching, or scale/brightness
+  invariance. Measured cost at 1080p: P6→gray parse ~380 ms, full-frame diff
+  ~170 ms, full-frame dHash ~14 ms, 300×80 ROI fingerprint ~1.4 ms. Work on
+  ROIs; an optional numpy path can be added later.
+- Daemon (stage 3): the log is not rotated and is read in full on restart;
+  no fsync by default (survives process crashes, not necessarily power
+  loss), `--fsync` ~20 ms per event. Access control is only "same uid"
+  (SO_PEERCRED, Linux). There is no resume: resolve only records the
+  decision and releases the target. Target identity is string-based
+  (`localhost` ≠ `127.0.0.1`). The HTTP preset accepts any loopback base_url
+  from the client. The adapter registry stays in code (sim, http fixture_job,
+  cli fixture_job). The `on_event` hook is synchronous: every kernel event
+  waits for one log append.
+- CLI adapter: one process per observation (~50 ms with the Python
+  interpreter) — not suitable for fast polling. `captured_at` is
+  conservative (at spawn time).
+- Fuzz: synthetic environment + FakeClock; stuck/hang paths are tested
+  separately with real time. Oracle I4 checks the last observation returned
+  by the adapter (the same as the decision basis in the current kernel).
+- Browser (stage 4): what is proven is ONLY local headless Chromium against
+  a synthetic loopback fixture. Not yet tested on real sites, logins,
+  accounts, cross-origin iframes, shadow DOM, heavy SPAs, downloads, or new
+  tabs/windows (window.open is not tracked; only the first page target is
+  controlled). Click/type go through the DOM in an isolated world
+  (isTrusted=false, no user activation) for check+act atomicity; sites that
+  demand trusted events are not supported yet. Accessible names are an ARIA
+  approximation, not full accessible-name computation; the CDP accessibility
+  tree is not used yet. Sensitive detection is marker-based (password/
+  autocomplete/masked-text fields, card/password/OTP field-name patterns,
+  CAPTCHA markers/text, dialog message keywords) in the document, open
+  shadow roots, and same-origin iframes: closed shadow roots, canvas, text
+  images, or pages that disguise every marker are not detected; actions that
+  semantically pay/delete with no field at all can only be prevented via the
+  playbook. Field-name heuristics can be too broad (more escalations, not
+  fewer). A visible frame that cannot be read (cross-origin, sandbox, error)
+  is always `unknown(opaque_frame)`: deliberately strict, it will block real
+  sites with ad/embed iframes until there is a per-frame policy.
+- Browser: the sandbox is active with a dedicated uid (61001) — a renderer
+  exploit is now confined by the sandbox + a file-less uid, not root.
+  Remaining limits: the browser process (not the renderer) is not sandboxed;
+  all adapters share that uid (a sandbox escape could disturb/kill another
+  run's Chromium and could leave processes that do not name the profile
+  directory — kill() only sweeps the process group + processes naming the
+  directory); the uid is chosen by convention, not created (no useradd), so
+  the admin must ensure that uid is unused. The sandbox is verified only in
+  the development environment (userns inside a container); hosts with
+  AppArmor-restricted userns will fail to start.
+- Browser: `allow_remote` is not useful yet: the blackhole proxy blocks all
+  non-loopback traffic, including an allowed remote origin (deliberate; real
+  sites are not supported yet).
+- Browser: navigate = prerequisite check then `Page.navigate` (two steps,
+  not atomic). While a cross-document navigation is pending, Chromium holds
+  DevTools messages to the renderer, so the state is reported
+  `unknown(navigating)`; a stuck navigation ends in escalation, not an
+  observation of the old page. An action held by a JS dialog is rejected by
+  the script itself after a wall-clock deadline (assumption: the wall clock
+  does not jump backwards). One Chromium process per run (~0.53 s measured
+  start, hundreds of MB of RAM); on this 8 GB VM the tests run one browser
+  at a time.
+- Daemon: the browser preset accepts any loopback port from the client (same
+  as the HTTP preset); lease per origin. The supervisor has no authentication
+  beyond same-uid, and does not store decision history beyond the daemon log.
+- Android: what is proven is phases A–D above on one device and one example
+  application profile, in supervised sessions. NOT proven: unsupervised
+  daily routines, combat/3D, other applications without their own
+  profile+atlas, and multi-hour endurance. The habit fast-path is not active
+  yet. Example atlas/skeleton are not included.
+- There is no desktop adapter or game-specific adapter yet; games only go
+  through the generic Android path + profiles. No combat/3D reflexes.
+- The daemon scheduler does not yet have full priority, backpressure, and
+  three-level deadline/cancel; admission control + a bounded queue are still
+  planned (see ARCHITECTURE.md). Exactly-once external effects are not
+  promised; restart does not auto-resume.
+- There is no playbook registry yet (versions/permissions/failure history).

@@ -1,3 +1,5 @@
+**Bahasa Indonesia** | [English](ARCHITECTURE.md)
+
 # Perantara live global untuk Muse
 
 ## Tujuan

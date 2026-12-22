@@ -1,3 +1,5 @@
+**Bahasa Indonesia** | [English](TESTING.en.md)
+
 # Alur testing live-executor
 
 Dokumen ini adalah protokol tes perangkat nyata agar setiap sesi

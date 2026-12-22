@@ -1,3 +1,5 @@
+**Bahasa Indonesia** | [English](FLOW.md)
+
 # Alur perantara, dijelaskan sederhana
 
 Perantara bukan Muse yang mengetuk layar manual sambil berpikir lama.
