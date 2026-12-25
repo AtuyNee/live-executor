@@ -535,3 +535,49 @@ aplikasi/perangkat nyata.
   masih rencana (lihat ARSITEKTUR.md). Exactly-once efek eksternal
   tidak dijanjikan; restart tidak auto-resume.
 - Belum ada registry playbook (versi/izin/riwayat kegagalan).
+
+## Pelajaran Muse Bridge (26 Des 2026)
+
+`bridge_policy.py` + `policy_vectors/bridge_policy.json` membawa
+kontrak dari tes perangkat Muse Bridge 0.2.0-0.2.5, dengan titik
+penegakan di repository ini: `run_uiautomator_dump` adalah satu-satunya
+jalur dump nyata dan selalu melewati `DumpGate`;
+`android_live.MappingSession` menyediakannya sebagai
+`probe_uiautomator`; `AndroidAdapter.act` memakai gerbang aksi bersama
+dan kill switch; dan `daemon.EventLog.append` meredaksi
+notifikasi/diagnosis terstruktur di batas tulis. Aplikasi Bridge
+Android ada di repository lain, jadi ini kontrak + golden vectors
+untuknya, bukan klaim Python di sini menegakkan aplikasi itu.
+
+- Afirmasi adalah jalur default: opsi membawa rencana/batch lokal,
+  konteks, risiko, syarat layar, dan expiry. Timeout berarti tidak ada
+  aksi; jawaban terlambat/ganda tidak pernah mengeksekusi; hasil executable melewati
+  `running -> executed/failed` dan prompt dapat berakhir
+  `answered/timed_out` tanpa running (plus
+  `answered_late`, `refused_no_effect`, `failed_unknown_effect`,
+  `cancelled`) dapat dikirim ke event sink persisten
+  (`bridge_policy.event_log_sink` mengadaptasi ledger ke
+  `EventLog.append` daemon). Catatan yang tertinggal
+  `running` setelah restart pulih sebagai `failed_unknown_effect`.
+- Recording berkelanjutan/batch dengan label jujur: Recording, Paused
+  by automation, Paused by you, Accessibility restarting, Stopped.
+  Prioritas kill switch > restarting > pause user > pause automation;
+  sinyal basi/kontradiktif jatuh ke Stopped, tidak pernah Recording.
+- `uiautomator dump` adalah intervensi, bukan observasi pasif: hanya
+  probe awal native, tidak pernah verifikasi per hop, dan ditolak saat
+  recording, sesi accessibility, atau aksi penting berjalan. Satu
+  generasi foreground yang dinyatakan pemanggil maksimal satu probe, dengan cooldown dan catatan
+  intervensi bertimestamp. Cakupan bukti: satu Redmi 13C/MIUI pada
+  26 Des 2026; idle 5 menit tanpa dump tidak ada unbind accessibility,
+  sedangkan tiga dump terkontrol masing-masing menyebabkan
+  unbind/reconnect sekitar 1,7-2,7 detik.
+- Shadow melaporkan `shadow_would_act`/`shadow_no_act`, tidak pernah
+  `executed`, dan tidak boleh masuk pembelajaran habit/fast-path.
+  Layar salah escalate tanpa tap buta. Aksi bergantung layar butuh
+  bukti kuat; Back/Home global hanya bebas syarat bukti layar, bukan
+  bebas kill switch.
+- Dump notifikasi penuh dilarang tanpa filter/redaksi allowlist.
+  Utamakan layout/event/JPEG kecil; screenshot penuh adalah keyframe
+  opt-in eksplisit dengan alasan tercatat. Diagnosis memakai skema
+  allowlist (generation/cause/gap), tanpa isi layar, token, atau nama
+  paket non-allowlist.

@@ -122,3 +122,16 @@ aplikasi biasa. Verifikasi proporsional akibatnya:
   tombol tutup/X muncul, reward diberikan) lalu Back; redirect
   tanpa reward langsung Back sampai layar fokus utama. Jangan
   mempercayai teks Close/X di dalam iklan.
+
+## Alur afirmasi-dulu (26 Des 2026)
+
+Siapkan opsi sebelum bertanya: tiap opsi sudah membawa rencana/batch
+lokal, konteks, risiko, syarat layar, dan expiry. Satu ketukan
+menjalankan rencana lokal itu tanpa putaran model lagi; timeout atau
+prompt diabaikan berarti tidak ada aksi. Cek ulang syarat layar saat
+eksekusi, catat `running` dan hasil terminal, dan tampilkan hasil
+sebelum prompt hilang. Kumpulkan data layar berkelanjutan dalam batch
+dengan label pause/gap jujur, bukan kembali ke dashboard untuk tiap
+capture. Perlakukan dump hierarki sebagai intervensi yang dapat
+meng-churn accessibility service: hanya probe awal native, tidak pernah
+verifikasi per hop, tidak pernah saat recording atau beraksi.

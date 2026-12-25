@@ -118,3 +118,23 @@ Gagal/berhenti bila:
 4. Catat layar judul, server, popup dalam game, menu utama.
 5. Ukur fps/pipe_lag/frame_age per tahap dan hop menu aman.
 6. Keluar bersih sebelum kuota habis; laporkan tahap tercapai.
+
+## Pemeriksaan policy Bridge (26 Des 2026)
+
+- Gate dump: tolak dump per hop, saat recording, sesi accessibility,
+  dan aksi penting; tolak dump kedua dalam satu generasi foreground
+  dan di dalam cooldown; catat tiap intervensi dengan timestamp;
+  klasifikasikan unbind idle terpisah dari churn sesudah dump. Ukur
+  stabilitas idle tanpa dump sebelum menyimpulkan churn.
+- Afirmasi: UUID tidak bergantung proses; tes lokal memeriksa
+  keunikan 1.000 pembuatan; timeout serta jawaban terlambat
+  atau ganda memanggil executor nol kali; syarat layar dicek ulang
+  saat eksekusi; kill switch membatalkan opsi pending; catatan
+  `running` setelah restart menjadi `failed_unknown_effect`.
+- Label recording: uji tabel prioritas lengkap; sinyal basi atau
+  kontradiktif tidak pernah menampilkan Recording.
+- Shadow/run: shadow tidak pernah melaporkan `executed` dan tidak
+  menulis bukti habit; run layar salah escalate dengan nol tap.
+- Data: body/title/text notifikasi dan paket non-allowlist tidak
+  pernah sampai event log; key diagnosis tidak dikenal ditolak di
+  batas tulis; screenshot penuh wajib opt-in keyframe eksplisit.

@@ -85,6 +85,7 @@ from urllib.parse import parse_qs, urlsplit
 import demo
 import fixture_cli
 from adapters import SimulatedAdapter
+from bridge_policy import redact_notification, validate_diagnosis
 from browser_adapter import BrowserAdapter, BrowserStartError, sweep_stale_profiles
 from cli_adapter import CliJsonAdapter
 from fixture_server import JOB_ACTIONS
@@ -173,6 +174,31 @@ class EventLog:
 
     def append(self, type_: str, run_id: str | None = None, sha: str | None = None,
                **data: Any) -> dict:
+        # Batas tulis: notifikasi/diagnosis mentah tidak pernah masuk
+        # JSONL. Notifikasi memakai allowlist key+package; diagnosis
+        # memakai skema allowlist dan key asing diganti penanda redaksi.
+        if "notifications" in data:
+            data["notifications"] = {"redacted": True,
+                                      "reason": "use_notification_allowlist"}
+        if "notification" in data:
+            allowed = data.pop("notification_allowed_packages", ())
+            if isinstance(data["notification"], Mapping):
+                data["notification"] = redact_notification(
+                    data["notification"], allowed_packages=allowed)
+            else:
+                data["notification"] = {"redacted": True,
+                                         "reason": "non_mapping"}
+        if "diagnosis" in data:
+            if isinstance(data["diagnosis"], Mapping):
+                try:
+                    data["diagnosis"] = validate_diagnosis(data["diagnosis"])
+                except ValueError:
+                    data["diagnosis"] = {
+                        "redacted": True,
+                        "reason": "diagnosis_schema_rejected"}
+            else:
+                data["diagnosis"] = {"redacted": True,
+                                      "reason": "non_mapping"}
         with self.cond:
             if self.closed:
                 # Thread run yang selesai setelah shutdown: dibuang (dihitung), bukan crash.

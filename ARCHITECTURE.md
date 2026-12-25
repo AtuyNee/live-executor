@@ -462,3 +462,19 @@ Honest limits: not yet an unsupervised daily routine, no combat/3D, no
 dedicated desktop/game adapter yet, the habit fast-path is not active
 yet, and full priority scheduler/backpressure/deadline support does not
 exist yet. Details and numbers: README.md.
+
+## Bridge policy contract (26 Dec 2026)
+
+`bridge_policy.py` is the shared contract from Muse Bridge device
+tests, and `policy_vectors/bridge_policy.json` is the golden-vector set
+another implementation can run unchanged. Enforcement in this repo is
+deliberately at real call sites, not in documentation alone: the dump
+gate in `uiautomator_probe.run_uiautomator_dump` (consumed by
+`android_live.MappingSession.probe_uiautomator`), the action gate and
+kill switch in `AndroidAdapter.act`, and notification/diagnosis
+redaction at `daemon.EventLog.append`. Affirmation results can be emitted
+to an event sink; `bridge_policy.event_log_sink` adapts them to the
+ daemon `EventLog`, the intended persistent sink
+rather than a second JSONL recovery path. Shadow is an evaluation
+outside the executor's verified-transition path and must not write
+habit/fast-path evidence.

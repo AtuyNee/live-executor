@@ -428,3 +428,18 @@ Batas jujur: belum rutinitas harian tanpa pengawasan, belum
 combat/3D, belum adapter desktop/game khusus, fast-path habit belum
 aktif, dan scheduler prioritas/backpressure/deadline penuh belum ada.
 Detail dan angka: README.md.
+
+## Kontrak policy Bridge (26 Des 2026)
+
+`bridge_policy.py` adalah kontrak bersama dari tes perangkat Muse
+Bridge, dan `policy_vectors/bridge_policy.json` adalah golden vectors
+yang dapat dijalankan implementasi lain apa adanya. Penegakan di repo
+ini sengaja di titik panggil nyata, bukan hanya dokumentasi: gate dump
+di `uiautomator_probe.run_uiautomator_dump` (dipakai
+`android_live.MappingSession.probe_uiautomator`), gerbang aksi dan kill
+switch di `AndroidAdapter.act`, serta redaksi notifikasi/diagnosis di
+`daemon.EventLog.append`. Hasil afirmasi dapat dikirim ke event sink;
+`bridge_policy.event_log_sink` mengadaptasinya ke `EventLog` daemon,
+sink persisten yang dimaksud, bukan jalur
+pemulihan JSONL kedua. Shadow adalah evaluasi di luar jalur transisi
+terverifikasi executor dan tidak boleh menulis bukti habit/fast-path.

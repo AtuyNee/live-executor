@@ -28,7 +28,11 @@ Game/cloud streaming canvas biasanya hanya memberi satu node penuh
 layar; itu terdeteksi canvas_only dan tidak menghasilkan kandidat —
 jalur frame/skeleton yang dipakai di sana, bukan dump XML.
 Dump UIAutomator nyata terukur 3,6-4,1 detik: hanya probe AWAL
-aplikasi native, tidak pernah verifikasi per hop.
+aplikasi native, tidak pernah verifikasi per hop. Dump juga intervensi
+terhadap accessibility: pada satu Redmi 13C/MIUI (26 Des 2026) idle
+tanpa dump stabil, sedangkan dump terkontrol menyebabkan
+unbind/reconnect sekitar 1,7-2,7 detik. Semua dump nyata wajib lewat
+`run_uiautomator_dump` dan `bridge_policy.DumpGate`.
 """
 from __future__ import annotations
 
@@ -36,6 +40,7 @@ import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
+from bridge_policy import DumpContext, DumpGate
 from skeleton import Element
 
 _BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
@@ -207,3 +212,58 @@ def parse_uiautomator_xml(xml_text: str, screen_w: int,
     if canvas_only:
         elements = [e for e in elements if e.risk != "safe"]
     return ProbeResult(tuple(elements), canvas_only, len(nodes))
+
+
+def run_uiautomator_dump(runner, gate: DumpGate, context: DumpContext, *,
+                         now: float, screen_w: int, screen_h: int) -> dict:
+    """Satu-satunya jalur dump nyata di repo ini.
+
+    `runner(argv)` menjalankan argv tetap sesudah `adb -s <serial>` dan
+    mengembalikan XML dump sebagai string. Gate dipanggil sebelum
+    runner; penolakan tidak menjalankan apa pun. Intervensi selalu
+    tercatat di gate, termasuk penolakan.
+    """
+    decision = gate.allow_dump(context, now=now)
+    if not decision.allowed:
+        return {
+            "ok": False,
+            "refused": True,
+            "reason": decision.reason,
+            "intervention": dict(decision.intervention),
+        }
+    try:
+        xml_text = runner(("shell", "uiautomator", "dump", "/dev/tty"))
+        # adb menambahkan trailer "UI hierchary dumped to: /dev/tty"
+        # sesudah dokumen XML; potong ke elemen hierarchy utuh.
+        start = xml_text.find("<hierarchy")
+        end = xml_text.rfind("</hierarchy>")
+        if start < 0 or end < start:
+            raise ValueError("output dump tidak memuat hierarchy XML")
+        result = parse_uiautomator_xml(
+            xml_text[start:end + len("</hierarchy>")], screen_w, screen_h)
+    except Exception as exc:
+        return {
+            "ok": False,
+            "refused": False,
+            "reason": "dump_failed",
+            "error": exc.__class__.__name__,
+            "intervention": dict(decision.intervention),
+        }
+    return {
+        "ok": True,
+        "refused": False,
+        "reason": decision.reason,
+        "intervention": dict(decision.intervention),
+        "summary": result.summary(),
+        "elements": [
+            {
+                "id": element.id,
+                "rect": list(element.rect),
+                "kind": element.kind,
+                "function": element.function,
+                "risk": element.risk,
+                "label": element.info.get("label", ""),
+            }
+            for element in result.elements
+        ],
+    }

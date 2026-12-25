@@ -1,0 +1,223 @@
+{
+  "affirmation": {
+    "answer_only_status": "answered",
+    "executed_status": "executed",
+    "late_answer_status": "answered_late",
+    "running_after_restart_status": "failed_unknown_effect",
+    "timeout_status": "timed_out"
+  },
+  "dump_gate": [
+    {
+      "allowed": true,
+      "context": {
+        "foreground_generation": 1,
+        "purpose": "initial_native_probe"
+      },
+      "name": "initial native probe allowed",
+      "reason": "allowed"
+    },
+    {
+      "allowed": false,
+      "context": {
+        "foreground_generation": 2,
+        "per_hop_verification": true,
+        "purpose": "initial_native_probe"
+      },
+      "name": "per-hop refused",
+      "reason": "per_hop_verification"
+    },
+    {
+      "allowed": false,
+      "context": {
+        "foreground_generation": 3,
+        "purpose": "initial_native_probe",
+        "recording_active": true
+      },
+      "name": "recording refused",
+      "reason": "recording_active"
+    },
+    {
+      "allowed": false,
+      "context": {
+        "accessibility_session_active": true,
+        "foreground_generation": 4,
+        "purpose": "initial_native_probe"
+      },
+      "name": "accessibility session refused",
+      "reason": "accessibility_session_active"
+    },
+    {
+      "allowed": false,
+      "context": {
+        "foreground_generation": 5,
+        "important_action_active": true,
+        "purpose": "initial_native_probe"
+      },
+      "name": "important action refused",
+      "reason": "important_action_active"
+    },
+    {
+      "name": "invalid generation",
+      "context": {
+        "purpose": "initial_native_probe",
+        "foreground_generation": -1
+      },
+      "allowed": false,
+      "reason": "invalid_context"
+    }
+  ],
+  "recording_display": [
+    {
+      "capturing": true,
+      "label": "Recording",
+      "name": "recording",
+      "signals": {
+        "active": true
+      }
+    },
+    {
+      "capturing": false,
+      "label": "Paused by automation",
+      "name": "automation paused",
+      "signals": {
+        "active": true,
+        "automation_paused": true
+      }
+    },
+    {
+      "capturing": false,
+      "label": "Paused by you",
+      "name": "user pause wins",
+      "signals": {
+        "active": true,
+        "automation_paused": true,
+        "user_paused": true
+      }
+    },
+    {
+      "capturing": false,
+      "label": "Accessibility restarting",
+      "name": "restarting wins over pauses",
+      "signals": {
+        "accessibility_restarting": true,
+        "active": true,
+        "automation_paused": true,
+        "user_paused": true
+      }
+    },
+    {
+      "capturing": false,
+      "label": "Stopped",
+      "name": "kill switch never recording",
+      "signals": {
+        "active": true,
+        "kill_switch": true
+      }
+    },
+    {
+      "capturing": false,
+      "label": "Stopped",
+      "name": "stale signal never recording",
+      "signals": {
+        "active": true,
+        "signal_age_s": 99
+      }
+    }
+  ],
+  "shadow": [
+    {
+      "evidence_strong": true,
+      "executed": false,
+      "kind": "tap",
+      "name": "would act",
+      "screen_matches": true,
+      "status": "shadow_would_act"
+    },
+    {
+      "evidence_strong": true,
+      "executed": false,
+      "kind": "tap",
+      "name": "wrong screen no act",
+      "screen_matches": false,
+      "status": "shadow_no_act"
+    },
+    {
+      "evidence_strong": false,
+      "executed": false,
+      "kind": "swipe",
+      "name": "weak evidence no act",
+      "screen_matches": true,
+      "status": "shadow_no_act"
+    }
+  ],
+  "source": "Muse Bridge device tests 0.2.0-0.2.5, 2026-12-25/26",
+  "version": 1,
+  "action_gate": [
+    {
+      "name": "tap strong evidence",
+      "kind": "tap",
+      "evidence_strong": true,
+      "screen_matches": true,
+      "kill_switch": false,
+      "allowed": true,
+      "status": "allowed"
+    },
+    {
+      "name": "tap wrong screen",
+      "kind": "tap",
+      "evidence_strong": true,
+      "screen_matches": false,
+      "kill_switch": false,
+      "allowed": false,
+      "status": "escalate"
+    },
+    {
+      "name": "global key",
+      "kind": "key",
+      "evidence_strong": false,
+      "screen_matches": false,
+      "kill_switch": false,
+      "allowed": true,
+      "status": "allowed"
+    },
+    {
+      "name": "global key kill switch",
+      "kind": "key",
+      "evidence_strong": false,
+      "screen_matches": false,
+      "kill_switch": true,
+      "allowed": false,
+      "status": "refused_no_effect"
+    }
+  ],
+  "redaction": {
+    "notification_allowed_package": "com.android.settings",
+    "notification_input": {
+      "package": "com.android.settings",
+      "category": "status",
+      "title": "Kode 123456",
+      "text": "secret"
+    },
+    "notification_forbidden_keys": [
+      "title",
+      "text"
+    ],
+    "diagnosis_valid": {
+      "generation": 3,
+      "cause": "unbind_while_enabled",
+      "reconnect_gap_s": 2.2,
+      "other_services": 1
+    },
+    "diagnosis_invalid": {
+      "cause": "screen: secret",
+      "other_services": [
+        "com.example.secret"
+      ]
+    }
+  },
+  "affirmation_sequence": [
+    "pending",
+    "running",
+    "executed"
+  ]
+}

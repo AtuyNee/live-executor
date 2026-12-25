@@ -541,3 +541,49 @@ a real application/device benchmark.
   planned (see ARCHITECTURE.md). Exactly-once external effects are not
   promised; restart does not auto-resume.
 - There is no playbook registry yet (versions/permissions/failure history).
+
+## Muse Bridge lessons (26 Dec 2026)
+
+`bridge_policy.py` + `policy_vectors/bridge_policy.json` carry the
+contract learned from Muse Bridge device tests 0.2.0-0.2.5, with
+enforcement points in this repository: `run_uiautomator_dump` is the
+only real dump path and always passes `DumpGate`;
+`android_live.MappingSession` exposes it as `probe_uiautomator`;
+`AndroidAdapter.act` uses the shared action gate and kill switch; and
+`daemon.EventLog.append` redacts structured notifications/diagnosis at
+the write boundary. The Android Bridge app lives in another repository,
+so this is a contract + golden vectors for it, not a claim that Python
+here enforces that app.
+
+- Affirmation is the default path: an option carries its local
+  plan/batch, context, risk, screen requirement, and expiry. Timeout
+  means no action; late/duplicate answers never execute; executable results pass through
+  `running -> executed/failed` and prompts can end
+  `answered/timed_out` without running (plus
+  `answered_late`, `refused_no_effect`, `failed_unknown_effect`,
+  `cancelled`) and can be emitted to a persistent event sink
+  (`bridge_policy.event_log_sink` adapts the ledger to daemon
+  `EventLog.append`). A record
+  left `running` after restart recovers as `failed_unknown_effect`.
+- Recording is continuous/batch with honest labels: Recording, Paused
+  by automation, Paused by you, Accessibility restarting, Stopped.
+  Priority is kill switch > restarting > user pause > automation
+  pause; stale/contradictory signals fall to Stopped, never Recording.
+- `uiautomator dump` is an intervention, not passive observation: only
+  an initial native probe, never per-hop verification, and refused
+  while recording, an accessibility session, or an important action is
+  active. One caller-declared foreground generation gets at most one probe, with a
+  cooldown and a timestamped intervention record. Evidence scope: one
+  Redmi 13C/MIUI device on 26 Dec 2026; idle 5 minutes without dump
+  had no accessibility unbind, while three controlled dumps each
+  caused unbind/reconnect in about 1.7-2.7 seconds.
+- Shadow reports `shadow_would_act`/`shadow_no_act`, never `executed`,
+  and must not feed habit/fast-path learning. A wrong screen escalates
+  without a blind tap. Screen-dependent actions need strong evidence;
+  global Back/Home are exempt from screen evidence only, not from the
+  kill switch.
+- Full notification dumps are forbidden without allowlist filtering/
+  redaction. Prefer layout/event/small JPEG; a full screenshot is an
+  explicit opt-in keyframe with a recorded reason. Diagnosis uses an
+  allowlist schema (generation/cause/gap), without screen content,
+  tokens, or non-allowlist package names.

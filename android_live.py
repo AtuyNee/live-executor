@@ -50,7 +50,9 @@ from android_adapter import LatestFrameBuffer
 from perception import (CellGrid, Classifier, Debouncer, Frame, RoiCheck,
                         RoiSignature, StateTemplate, diff_mean_abs,
                         roi_signature)
+from bridge_policy import DumpContext, DumpGate
 from playbook import UNKNOWN
+from uiautomator_probe import run_uiautomator_dump
 
 WORK_W, WORK_H = 800, 360  # resolusi kerja landscape (dari 1600x720)
 
@@ -319,6 +321,7 @@ class MappingSession:
         self.monitor = StateMonitor(atlas.classifier())
         self._out_lock = threading.Lock()
         self.source.on_event = self.emit
+        self.dump_gate = DumpGate()
         self._monitor_thread = threading.Thread(target=self._monitor_loop,
                                                 daemon=True)
 
@@ -396,6 +399,46 @@ class MappingSession:
                 "frame_age_s": round(time.monotonic() - sample.captured_at, 3)
                 if sample else None, "scores": self.monitor.last_scores}
 
+    def probe_uiautomator(self, req: dict) -> dict:
+        """Probe awal aplikasi native lewat DumpGate.
+
+        Dump bukan verifikasi per hop dan ditolak saat recording, sesi
+        accessibility, atau aksi penting berjalan. Konteks wajib
+        dinyatakan pemanggil secara eksplisit; key yang hilang adalah
+        invalid_context, bukan izin diam-diam. Generasi foreground juga
+        dinyatakan pemanggil, jadi aturan satu probe berlaku untuk
+        generasi yang dinyatakan itu.
+        """
+        required = {"foreground_generation", "recording_active",
+                    "accessibility_session_active",
+                    "important_action_active"}
+        if not required.issubset(req):
+            return {"ok": False, "refused": True,
+                    "reason": "invalid_context",
+                    "missing": sorted(required - set(req))}
+        context = DumpContext(
+            purpose=str(req.get("purpose", "initial_native_probe")),
+            foreground_generation=int(req.get("foreground_generation", 0)),
+            per_hop_verification=bool(req.get("per_hop_verification", False)),
+            recording_active=bool(req.get("recording_active", False)),
+            accessibility_session_active=bool(
+                req.get("accessibility_session_active", False)),
+            important_action_active=bool(
+                req.get("important_action_active", False)),
+        )
+
+        def runner(argv: tuple[str, ...]) -> str:
+            proc = subprocess.run(
+                [self.adb_path, "-s", self.serial, *argv],
+                capture_output=True, text=True, timeout=15)
+            if proc.returncode != 0:
+                raise RuntimeError(f"dump gagal exit {proc.returncode}")
+            return proc.stdout
+
+        return run_uiautomator_dump(
+            runner, self.dump_gate, context, now=time.monotonic(),
+            screen_w=self.screen[0], screen_h=self.screen[1])
+
     def handle(self, req: dict) -> dict:
         cmd = req.get("cmd")
         if cmd == "stats":
@@ -404,6 +447,8 @@ class MappingSession:
                     "confidence": self.monitor.confidence,
                     "scores": self.monitor.last_scores,
                     "atlas_states": sorted(self.atlas.states)}
+        if cmd == "probe_uiautomator":
+            return self.probe_uiautomator(req)
         if cmd == "snap":
             return self.snap(req["name"])
         if cmd == "tap":

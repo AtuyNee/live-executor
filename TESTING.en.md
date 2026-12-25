@@ -122,3 +122,23 @@ Fail/stop if:
 4. Record the title screen, server, in-game popups, main menu.
 5. Measure fps/pipe_lag/frame_age per stage and safe menu hops.
 6. Exit cleanly before the quota runs out; report the stage reached.
+
+## Bridge policy checks (26 Dec 2026)
+
+- Dump gate: refuse per-hop, recording, accessibility-session, and
+  important-action dumps; refuse a second dump in one foreground
+  generation and inside cooldown; record every intervention with a
+  timestamp; classify idle unbinds separately from churn after dump.
+  Measure idle stability without dumps before attributing churn.
+- Affirmation: UUIDs are process-independent; the local test checks
+  uniqueness over 1,000 creations; timeout and late or
+  duplicate answers call the executor zero times; screen requirement
+  is rechecked at execution; kill switch cancels pending options; a
+  `running` record after restart becomes `failed_unknown_effect`.
+- Recording labels: test the full priority table; stale or
+  contradictory signals never display Recording.
+- Shadow/run: shadow never reports `executed` and never writes habit
+  evidence; wrong-screen run escalates with zero taps.
+- Data: notification body/title/text and non-allowlist packages never
+  reach the event log; unknown diagnosis keys are rejected at the
+  write boundary; full screenshots require explicit keyframe opt-in.

@@ -56,6 +56,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Mapping, Protocol
 
+from bridge_policy import check_action
 from kernel import Action, ActResult, Observation, RealClock
 from perception import Classifier, Debouncer, Frame, diff_mean_abs
 from playbook import UNKNOWN
@@ -216,6 +217,9 @@ class AndroidAdapter:
     # menangkap overlay/popup di luar ROI template.
     reference_frames: Mapping[str, Frame] = field(default_factory=dict)
     max_full_diff: float = 25.0
+    # Kill switch bersama bridge_policy: True/callable. Aksi global
+    # (Back/Home) bebas syarat bukti layar, tetapi tidak bebas ini.
+    kill_switch: object = False
 
     def __post_init__(self) -> None:
         w, h = self.screen_size
@@ -318,6 +322,14 @@ class AndroidAdapter:
         if spec is None:
             return ActResult(False, self.clock.now(),
                              f"aksi {action.name!r} di luar allowlist; tidak dikirim")
+        try:
+            kill = self.kill_switch() if callable(self.kill_switch) \
+                else bool(self.kill_switch)
+        except Exception:
+            kill = True  # kill switch tidak terbaca = anggap aktif
+        if kill:
+            return ActResult(False, self.clock.now(),
+                             "ditolak tanpa efek: kill switch aktif")
         now = self.clock.now()
         sample, cls, err = self._classify_latest(now)
         if err is not None:
@@ -333,11 +345,15 @@ class AndroidAdapter:
                              f"{action.rule_state!r}")
         frame_aspect = sample.frame.width / sample.frame.height
         screen_aspect = self.screen_size[0] / self.screen_size[1]
-        if abs(frame_aspect - screen_aspect) / screen_aspect > 0.05:
+        # Back/Home global: frame segar + state cocok + debounce +
+        # confidence tetap wajib; yang dilonggarkan hanya aspect/ref diff.
+        if spec.kind != "key" \
+                and abs(frame_aspect - screen_aspect) / screen_aspect > 0.05:
             return ActResult(False, now,
                              "ditolak tanpa efek: orientasi/rasio frame tidak "
                              "cocok screen_size (rotasi?)")
-        ref = self.reference_frames.get(action.rule_state)
+        ref = self.reference_frames.get(action.rule_state) \
+            if spec.kind != "key" else None
         if ref is not None:
             if (ref.width, ref.height) != (sample.frame.width, sample.frame.height):
                 return ActResult(False, now,
@@ -350,6 +366,14 @@ class AndroidAdapter:
             return ActResult(False, now,
                              f"ditolak tanpa efek: confidence {cls.confidence:.2f} "
                              f"< {self.min_act_confidence}")
+        gate = check_action(
+            spec.kind,
+            evidence_strong=cls.confidence >= self.min_act_confidence,
+            screen_matches=cls.state == action.rule_state,
+            kill_switch=False)
+        if not gate.allowed:
+            return ActResult(False, now,
+                             f"ditolak tanpa efek: {gate.detail}")
         argv = spec.argv_tail(*self.screen_size)
         code, detail = self.runner.run(argv)
         sent_at = self.clock.now()

@@ -133,3 +133,16 @@ proportional to the consequence:
   elapsed, close/X button appears, reward granted), then Back; a
   redirect without a reward goes straight to Back until the main
   focus screen. Do not trust Close/X text inside an ad.
+
+## Affirmation-first flow (26 Dec 2026)
+
+Prepare options before asking: each option already carries its local
+plan/batch, context, risk, screen requirement, and expiry. One tap
+executes that local plan without another model round-trip; timeout or
+ignoring the prompt executes nothing. Recheck the screen requirement at
+execution time, record `running` and the terminal result, and show the
+result before the prompt disappears. Collect screen data continuously
+in batches with honest pause/gap labels instead of returning to the
+dashboard for every capture. Treat a hierarchy dump as an intervention
+that can churn accessibility services: initial native probe only,
+never per-hop verification, never while recording or acting.
