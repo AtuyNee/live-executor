@@ -376,6 +376,24 @@ the system cache is copied into the run's cache directory. Observe is
 slightly more expensive than before the review (+~0.5 ms) because of the
 shadow root/iframe traversal for sensitive signals.
 
+Real-device check (26 Dec 2026; Redmi 13C/Android 13/MIUI, Muse Bridge
+0.2.5, Android Settings only, VM → Tailscale CONNECT proxy → local forwarder
+→ Wireless debugging, daemon via `adb reverse`): ADB shell echo median
+640 ms (n=10), daemon ping 714 ms (n=10), layout/state 708 ms with a
+3,595-byte payload (n=10), daemon JPEG 540×1200 median 1,297 ms at about
+69 KB (n=5), versus full PNG screenshot median 29.7 s via `exec-out` and
+10.1 s via `screencap` + `adb pull` at about 1.524 MB (n=3 each). A local
+three-action plan (tap text + wait + Back) returned in median 753 ms (n=3).
+The dominant cost was the roughly 0.64–0.71 s remote-path round trip, not
+payload size; local plans/batches and layout/event/small-JPEG capture avoid
+paying that round trip and full-frame transfer per step. One affirmation
+succeeded with 471 ms local `running`→`executed`; other programmed attempts
+timed out after the rail auto-collapsed. Recording captured 23 events,
+Shadow returned "Would run" (ACT 0.89), and two storyboard runs escalated
+safely without blind taps. This is one device/path, not a speed guarantee
+for other phones, networks, apps, or games. Full table and limits:
+BENCHMARK.md §6.
+
 Measured max kernel overhead 32 ms (scheduler/GC tail; visible in
 BENCHMARK.md). The CLI is dominated by Python interpreter spawn (~50 ms per
 command). `--fsync` adds ~20 ms per event on this filesystem, noticeably

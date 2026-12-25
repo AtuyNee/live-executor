@@ -63,3 +63,49 @@ Semua lingkungan adalah fixture lokal (SimulatedAdapter, fixture_server.py lewat
 - Overhead kernel didominasi pembuatan thread watchdog per panggilan observe/act (isolasi panggilan macet). Ini pilihan sadar demi keamanan; pool thread bisa mengurangi biaya bila perlu.
 - CLI: setiap observasi = satu proses baru; untuk lingkungan yang butuh polling cepat, adapter HTTP/daemon-lingkungan lebih cocok.
 - Angka tidak memberi gambaran latensi perangkat Android/browser/game nyata.
+
+
+## 6. Perangkat nyata: Muse Bridge + Android Settings (26 Des 2026)
+
+Satu perangkat dan satu jalur saja: Redmi 13C, Android 13/MIUI, Muse Bridge
+0.2.5, target Android Settings (allowlist), VM Muse → CONNECT proxy
+Tailscale → forwarder lokal → Wireless debugging; daemon Bridge lewat
+`adb reverse`. Bukan USB/Wi-Fi lokal, bukan game/cloud stream. `p95` kasar
+dengan n kecil praktis mendekati maksimum, jadi baca sebagai ekor kasar,
+bukan persentil stabil.
+
+| Jalur | n | median | p95 kasar/maks | Ukuran |
+|---|---:|---:|---:|---:|
+| `adb shell echo ok` | 10 | 640 ms | 744 ms | 3 B |
+| persistent ADB shell `echo` | 15 | 676 ms | 757 ms | kecil |
+| daemon ping→pong | 10 | 714 ms | 831 ms | 63 B |
+| daemon layout/state Settings | 10 | 708 ms | 862 ms | 3.595 B |
+| daemon screenshot JPEG 540×1200 | 5 | 1.297 ms | maks 2.479 ms | ±69 KB |
+| screenshot penuh PNG `exec-out screencap` | 3 | 29.700 ms | maks 32.642 ms | ±1,524 MB |
+| screenshot penuh PNG `screencap` + `adb pull` | 3 | 10.068 ms | maks 13.740 ms | ±1,524 MB |
+| rencana lokal tap teks + wait + Back, request→hasil | 3 | 753 ms | maks 983 ms | 3 aksi |
+
+Pengamatan, bukan benchmark stabil:
+
+- Afirmasi lokal: 1 sukses terukur; kirim opsi→`running` 2.729 ms termasuk
+  ketuk terprogram pada tab/rel dan RTT, lalu `running`→`executed` 471 ms
+  di HP. Percobaan lain timeout karena rel auto-collapse sebelum ketuk
+  terprogram tiba; timeout tidak menjalankan rencana.
+- Recording Settings: 23 event (7 window, 10 snapshot, 4 scroll, 2 click),
+  0 keyframe. Ini membuktikan batch event lokal, bukan throughput maksimum.
+- Shadow: verdict "Would run", 5 langkah ACT dengan skor 0,89; panel
+  terlihat kurang dari sekitar 3 detik setelah CHECK (tanpa timer presisi).
+- Run storyboard yang sama 2× berhenti `escalated` tanpa tap buta saat
+  keyframe berikutnya tidak dikenali dalam wait 5 detik. Pada run kedua,
+  konfirmasi→progress pertama 3.228 ms dan hasil akhir 8.529 ms.
+- Idle 60 detik tanpa `uiautomator dump`: generation accessibility tetap 1.
+
+Kesimpulan: bottleneck dominan adalah RTT jalur jarak jauh sekitar
+0,64–0,71 detik; payload layout 3,6 KB tidak mengubahnya berarti.
+Persistent shell tidak terbukti lebih cepat pada jalur ini. Yang mengurangi
+latensi ujung-ke-ujung adalah mengirim rencana/batch untuk dieksekusi lokal
+dan memakai layout/event/JPEG kecil, bukan screenshot PNG penuh per langkah.
+Kelemahan operasional yang terlihat: `adb reverse` hilang saat transport
+ADB reconnect dan reconnect daemon dapat menunggu backoff puluhan detik
+(teramati sekitar 52–73 detik). Angka ini tidak menjamin kecepatan pada
+perangkat, jaringan, aplikasi, atau game lain.

@@ -371,6 +371,24 @@ tidak terbaca, jadi dibangun ulang) — karena itu cache sistem disalin ke
 direktori cache milik run. Observe sedikit lebih mahal dari sebelum review
 (+~0,5 ms) karena penelusuran shadow root/iframe untuk sinyal sensitif.
 
+Cek perangkat nyata (26 Des 2026; Redmi 13C/Android 13/MIUI, Muse Bridge
+0.2.5, hanya Android Settings, VM → CONNECT proxy Tailscale → forwarder
+lokal → Wireless debugging, daemon lewat `adb reverse`): median
+`adb shell echo` 640 ms (n=10), ping daemon 714 ms (n=10), layout/state
+708 ms dengan payload 3.595 byte (n=10), JPEG daemon 540×1200 median
+1.297 ms sekitar 69 KB (n=5), berbanding screenshot PNG penuh median
+29,7 detik lewat `exec-out` dan 10,1 detik lewat `screencap` + `adb pull`
+sekitar 1,524 MB (masing-masing n=3). Rencana lokal tiga aksi (tap teks +
+wait + Back) kembali median 753 ms (n=3). Biaya dominan adalah RTT jalur
+jarak jauh sekitar 0,64–0,71 detik, bukan ukuran payload; rencana/batch
+lokal dan layout/event/JPEG kecil menghindari RTT serta transfer frame penuh
+di tiap langkah. Satu afirmasi sukses dengan `running`→`executed` lokal
+471 ms; percobaan terprogram lain timeout setelah rel auto-collapse.
+Recording menangkap 23 event, Shadow memberi "Would run" (ACT 0,89), dan
+dua run storyboard tereskalasi aman tanpa tap buta. Ini satu
+perangkat/jalur, bukan jaminan kecepatan di HP, jaringan, aplikasi, atau
+game lain. Tabel dan batas lengkap: BENCHMARK.md §6.
+
 Maks terukur overhead kernel 32 ms (ekor penjadwal/GC; terlihat di
 BENCHMARK.md). CLI didominasi spawn interpreter Python (~50 ms per
 perintah). `--fsync` menambah ~20 ms per event di filesystem ini, sehingga
